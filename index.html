@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFOP cube trainer</title>
+<meta name="claude:search" content="An interactive Rubik's cube trainer for the CFOP method on an animated 3D cube. A full-solve mode scrambles at random, shows the notation, then solves step by step (cross, F2L, OLL, PLL) and names the pattern it spotted at each step. All 57 OLL and 21 PLL cases come with top-down diagrams, 2-look routes, shorter computer-searched algorithm sets and practice quizzes. Works like a cube solver or speedcubing alg trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1013);--ink:light-dark(#121316,#f1f2f4);--muted:light-dark(#596070,#a2a8b4);--line:light-dark(#e2e5eb,#262a31);--card:light-dark(#f3f5f8,#17191e);--stage:#0b4fb3;--stage2:#06347a;--acc:#ffd500;--off:light-dark(#c7ccd5,#3b404a);--any:light-dark(#e6e9ee,#2a2e36);--dbg:#202329;--good:light-dark(#007a3d,#3ccf7e);--bad:light-dark(#c0122f,#ff6f85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+code{font:500 14px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.muted{color:var(--muted)}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;height:56px;padding:0 max(12px,env(safe-area-inset-left));background:var(--stage2);color:#fff}
+header h1{font:800 19px/1 Rubik,sans-serif;margin:0}
+#here{margin-left:auto;font-size:14px;opacity:.85}
+.ib{width:44px;height:44px;border:0;border-radius:10px;background:transparent;display:grid;place-items:center}
+.ib:hover{background:rgba(255,255,255,.12)}
+.ib svg{width:24px;height:24px}
+#drawer{position:fixed;z-index:40;top:0;bottom:0;left:0;width:min(300px,84vw);background:var(--bg);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .22s;padding:16px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+body.dr #drawer{transform:none}
+#scrim{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:none}
+body.dr #scrim{display:block}
+#drawer .dh{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 12px 2px}
+#drawer .dt{font:800 22px/1.1 Rubik;margin:6px 4px 14px}
+#drawer a{display:flex;align-items:center;min-height:48px;padding:0 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:500}
+#drawer a.on{background:var(--acc);color:#111}
+#drawer a:hover:not(.on){background:var(--card)}
+#drawer .set{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px;font-size:15px}
+.tg{display:flex;align-items:center;gap:10px;min-height:44px}
+.tg input{width:22px;height:22px;accent-color:var(--stage)}
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}#player{position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto}}
+#player{background:linear-gradient(180deg,var(--stage),var(--stage2));color:#fff;padding:12px max(12px,env(safe-area-inset-left)) 16px;display:flex;flex-direction:column;gap:10px}
+.ph{display:flex;align-items:flex-start;gap:8px}
+.ph div{flex:1}
+#pTitle{font:700 20px/1.15 Rubik;margin:0}
+#pSub{margin:2px 0 0;font-size:14px;opacity:.85}
+#stage{position:relative}
+#cv{display:block;width:100%;height:min(46vh,420px);touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+#mini{position:absolute;right:4px;top:4px;width:64px;height:64px;pointer-events:none;opacity:.95}#mini svg{width:100%;height:100%}
+.vw{position:absolute;left:0;top:4px;display:flex;gap:6px}.vw button{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.15);color:#fff;font-size:13px}.vw button.on{background:#fff;color:var(--stage2);border-color:#fff;font-weight:700}
+@media(min-width:900px){#cv{height:min(52vh,520px)}}
+.rd{display:flex;align-items:baseline;gap:12px;min-height:48px}
+#nextMv{font:800 40px/1 Rubik;color:var(--acc);min-width:64px}
+#nextHint{font-size:15px;opacity:.95}
+#count{margin-left:auto;font-size:13px;opacity:.8;white-space:nowrap}
+.ctl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.ctl button{height:52px;border:0;border-radius:12px;background:rgba(255,255,255,.14);display:grid;place-items:center;color:#fff}
+.ctl button:hover:not(:disabled){background:rgba(255,255,255,.22)}
+.ctl button:disabled{opacity:.35;cursor:default}
+.ctl svg{width:24px;height:24px}
+.ctl #play{background:var(--acc);color:#111}
+.opts2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:14px}
+.opts2 .tg input{accent-color:var(--acc)}
+#speed{width:120px;accent-color:var(--acc);height:28px}
+#pTabs{display:flex;gap:6px;flex-wrap:wrap}
+#pTabs:empty{display:none}
+.tab{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-size:14px}
+.tab.on{background:#fff;color:var(--stage2);border-color:#fff;font-weight:700}
+#pAlg{display:grid;gap:8px;max-height:220px;overflow:auto}
+.seg{background:rgba(0,0,0,.18);border-radius:12px;padding:8px 10px}
+.segl{font-size:13px;opacity:.85;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.mv{min-width:44px;height:40px;padding:0 8px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;font:700 17px/1 Rubik}
+.mv.done{opacity:.45}
+.mv.cur{background:var(--acc);color:#111;opacity:1}
+.blk{display:inline-flex;flex-direction:column;gap:3px;padding:4px 5px 5px;border-radius:10px;background:rgba(255,213,0,.16);border:1px solid rgba(255,213,0,.45)}
+.blk .bl{font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--acc);padding-left:2px}
+.blk{max-width:100%}.blk .bm{display:flex;flex-wrap:wrap;gap:4px}
+.pmuted{margin:0;opacity:.8;font-size:14px}
+.mv.auf{outline:1.5px dashed rgba(255,255,255,.6);outline-offset:-3px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.content{padding:20px max(16px,env(safe-area-inset-left)) 48px;max-width:760px;width:100%}
+.content h2{font:800 clamp(28px,6vw,40px)/1.05 Rubik;margin:4px 0 10px}
+.content h3{font:700 20px/1.2 Rubik;margin:26px 0 4px}
+.lead{font-size:17px;margin:0 0 14px}
+.route{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;margin:14px 0 6px;text-align:center;font-size:13px}
+.route div{background:var(--card);border-radius:12px;padding:10px 6px}
+.route b{display:block;font-size:15px}
+.route i{font-style:normal;color:var(--muted)}
+.tip{margin:0 0 10px;color:var(--muted);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.card:hover{border-color:var(--stage)}
+.card .dg{width:100%;max-width:120px;align-self:center}
+.cn{position:absolute;top:8px;left:10px;font:800 15px/1 Rubik;color:var(--muted)}
+.ct{font-weight:700;font-size:15px}
+.card code{font-size:13px}
+.cp{font-size:13px;color:var(--muted)}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;margin:8px 0}
+.scroll a{flex:none;padding:8px 12px;border-radius:18px;background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;border:1px solid var(--line)}
+.box{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+.box p{margin:0 0 8px}
+.pools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.opt{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:500}
+.opt.on,.opt.pri{background:var(--stage);color:#fff;border-color:var(--stage)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.q{font-weight:500}
+.fb{font-weight:700}.fb.good{color:var(--good)}.fb.bad{color:var(--bad)}
+.sc{display:flex;align-items:center;gap:12px;font-size:15px}
+.mvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.mvb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:64px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.mvb b{font:800 22px/1 Rubik}
+.mvb span{font-size:13px;color:var(--muted)}
+.k{border-radius:5px;padding:0 3px;font-weight:700}
+.b-sexy{background:light-dark(#dbe8ff,#1d3157)}.b-sledge{background:light-dark(#ffe1cc,#4a2b16)}.b-sune{background:light-dark(#fff1a6,#4a4110)}.b-anti{background:light-dark(#d8f5e2,#163d26)}.b-lsexy{background:light-dark(#efdcff,#36224d)}.b-line,.b-lalg{background:light-dark(#ffd6de,#4d1c27)}
+.lr{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4.5em;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ll b{display:block;font-size:15px}.ll span{font-size:13px;color:var(--muted)}
+.lb{height:12px;border-radius:6px;background:var(--card);overflow:hidden}.lb i{display:block;height:100%;background:var(--stage);border-radius:6px}
+.lx{font-size:13px;color:var(--muted);white-space:nowrap;text-align:center}
+.lr.lh{font-size:12px;color:var(--muted);padding:2px 0;border-bottom:0}.lr.lh span:last-child{text-align:center}
+.lb{position:relative}.lb em{position:absolute;top:0;font:700 13px/18px Rubik;font-style:normal;color:var(--ink)}
+.lb{height:18px;border-radius:6px;background:none;overflow:visible}.lb i{background:var(--stage)}
+.setrow{padding:4px 0}.setrow b{display:inline-block;min-width:5.5em}.lx b{color:var(--ink);font-size:16px}
+.brow{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:6px 0}
+.brow:hover{border-color:var(--stage)}
+.cn2{font-weight:800;font-size:14px;color:var(--muted);white-space:nowrap}.bf{font-size:14px;line-height:1.9}
+.pill{display:inline-block;background:var(--acc);color:#111;font-weight:800;border-radius:8px;padding:0 6px}
+ol.steps{padding-left:22px}ol.steps li{margin:4px 0}
+@media(prefers-reduced-motion:reduce){#drawer{transition:none}}
+#pNote{background:rgba(0,0,0,.2);border-left:4px solid var(--acc);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.45}
+#pNote b{display:block;font-size:15px;margin-bottom:2px;color:var(--acc)}
+.tab .tn{opacity:.7;font-size:12px;margin-left:2px}
+.fsTop{display:flex;gap:8px;flex-wrap:wrap}
+.scr{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.scr .sm{min-width:40px;padding:6px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font:700 17px/1 Rubik;text-align:center}
+.rsel{margin:8px 0}.rsel .rl{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.rsel .pools{margin:6px 0}
+.rsel .opt{min-height:42px;padding:0 12px;font-size:15px}
+.fsSum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0 8px}
+.fsSum div{background:var(--card);border-radius:12px;padding:8px 4px;text-align:center;font-size:12px;color:var(--muted)}
+.fsSum b{display:block;font:800 20px/1.1 Rubik;color:var(--ink)}.fsSum .tot{background:var(--stage);color:#dfe8ff}.fsSum .tot b{color:#fff}
+.fsh{font:700 16px/1.2 Rubik;margin:18px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.srow{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 8px}
+.srow.cur{border-color:var(--stage);box-shadow:0 0 0 2px var(--stage) inset}
+.srow .sp svg{width:58px;height:58px;display:block}
+.srow .sb{flex:1;display:flex;flex-direction:column;gap:3px}
+.srow .st{font-weight:700;font-size:15px}.srow .sr{font-size:14px;color:var(--muted)}.srow code{font-size:13px}
+.srow .sn{font:800 18px/1 Rubik;color:var(--muted);min-width:24px;text-align:right}
+</style>
+</head>
+<body>
+<header>
+<button class="ib" id="menu" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+<h1>Cube trainer</h1><span id="here"></span>
+</header>
+<div id="scrim"></div>
+<nav id="drawer" aria-label="Sections">
+<div class="dt">Cube trainer</div>
+<div class="dh">Full solve</div>
+<a href="#solve">Scramble and solve</a>
+<div class="dh">OLL: make the top yellow</div>
+<a href="#learn">Learn 2-look OLL</a>
+<a href="#fewer">Fewer OLL algorithms</a>
+<a href="#blocks">Building blocks</a>
+<a href="#all">All 57 OLL cases</a>
+<a href="#practice">OLL practice</a>
+<div class="dh">PLL: finish the cube</div>
+<a href="#pll">Learn 2-look PLL</a>
+<a href="#pllfewer">Fewer PLL algorithms</a>
+<a href="#pllall">All 21 PLL cases</a>
+<a href="#pllpractice">PLL practice</a>
+<div class="dh">Help</div>
+<a href="#moves">How to read moves</a>
+<div class="set">
+<label class="tg"><input type="checkbox" id="focus"> Grey out non-yellow on top</label>
+<p class="muted" style="margin:0;font-size:14px">Drag the cube sideways to turn it. The small square shows the top from above. Arrow keys step through moves on a keyboard.</p>
+</div>
+</nav>
+<main>
+<section id="player" aria-label="Cube player">
+<div class="ph"><div><h2 id="pTitle">Loading…</h2><p id="pSub"></p></div></div>
+<div id="pTabs"></div>
+<div id="stage"><canvas id="cv" aria-label="3D cube showing the current case"></canvas><div class="vw" role="group" aria-label="Camera"><button data-view="angle">Angled</button><button data-view="top">From top</button></div><div id="mini" aria-hidden="true"></div></div>
+<div class="rd"><span id="nextMv"></span><span id="nextHint"></span><span id="count"></span></div>
+<div id="pNote" hidden></div>
+<div class="ctl">
+<button id="rst" aria-label="Back to start"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+<button id="back" aria-label="Step back"><svg viewBox="0 0 24 24"><path d="M16 5l-9 7 9 7z" fill="currentColor"/></svg></button>
+<button id="play" aria-label="Play"></button>
+<button id="fwd" aria-label="Step forward"><svg viewBox="0 0 24 24"><path d="M8 5l9 7-9 7z" fill="currentColor"/></svg></button>
+<button id="end" aria-label="Jump to end"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+</div>
+<div class="opts2">
+<label class="tg">Speed <input type="range" id="speed" min="0.25" max="3" step="0.25"> <span id="spv"></span></label>
+<label class="tg"><input type="checkbox" id="pauseLooks" checked> Pause between looks</label>
+</div>
+<div id="pAlg"></div>
+</section>
+
+<div class="content">
+<section id="v-solve" hidden>
+<h2>Full solve: scramble to solved</h2>
+<p class="lead">Get a random scramble, watch it mix the cube, then watch it get solved step by step with CFOP. At every step the cube stops and tells you what pattern it spotted and which moves come next.</p>
+<div class="box">
+<div class="fsTop"><button class="opt pri" id="fsNew">New scramble</button><button class="opt" id="fsCopy">Copy</button></div>
+<p class="tip" style="margin:10px 0 6px">Scramble. Hold yellow on top and green in front, then do these moves on your own cube:</p>
+<div id="fsScr" class="scr"></div>
+<label class="tg"><input type="checkbox" id="fsWatch"> Show the scramble moves on the cube</label>
+<label class="tg"><input type="checkbox" id="fsHl"> Grey out the pieces each step doesn’t use</label>
+</div>
+<div class="rsel"><span class="rl">OLL with</span><div class="pools" role="group" aria-label="OLL route"><button class="opt" data-foll="full">All 57</button><button class="opt" data-foll="two">2-look</button><button class="opt" data-foll="four">4 algs</button><button class="opt" data-foll="three">3 algs</button><button class="opt" data-foll="min">2 algs</button></div></div>
+<div class="rsel"><span class="rl">PLL with</span><div class="pools" role="group" aria-label="PLL route"><button class="opt" data-fpll="full">All 21</button><button class="opt" data-fpll="two">2-look</button><button class="opt" data-fpll="four">4 algs</button><button class="opt" data-fpll="three">3 algs</button><button class="opt" data-fpll="min">2 algs</button></div></div>
+<div class="fsSum" id="fsSum"></div>
+<p class="tip">Tap a step to jump the cube there. Rotations like y (turning the whole cube) don’t count as moves.</p>
+<div id="fsList"></div>
+<div class="box"><p><b>How the solver works</b></p><ol class="steps"><li><b>Cross:</b> one white edge at a time, always the one that takes the fewest moves next, placed under its matching center.</li><li><b>F2L:</b> it turns the whole cube so the pair it picks is at the front-right, then uses the shortest algorithm for that pair. It always picks the pair that needs the fewest moves. If a piece is stuck in the wrong slot, it pops it out first.</li><li><b>OLL and PLL:</b> the routes you pick above, the same ones as in the OLL and PLL pages.</li></ol></div>
+</section>
+
+<section id="v-learn">
+<h2>2-look OLL: 10 algorithms, not 57</h2>
+<p class="lead">Make the yellow cross first, then turn the corners. Tap any case to load it on the cube, then play it or step through it move by move.</p>
+<div class="route" aria-label="The route"><div><b>Your case</b>any of 57</div><i>→</i><div><b>Look 1</b>cross: 3 algs</div><i>→</i><div><b>Look 2</b>corners: 7 algs</div></div>
+<h3>Look 1: make the yellow cross</h3>
+<p class="tip">Only look at the 4 edges around the center. Corners can be anything (shown grey).</p>
+<div class="grid" id="look1"></div>
+<h3>Look 2: turn the corners</h3>
+<p class="tip">The cross is done. Count the yellow corners on top, then check where the yellow side stickers point.</p>
+<div class="grid" id="look2"></div>
+<div class="box"><p><b>How to drill it</b></p><ol class="steps"><li>Load a case, press play once to watch.</li><li>Press Back to start, then step forward one move at a time while you copy it on your cube.</li><li>When your cube matches every step, raise the speed and play it through.</li><li>Learn Look 1 first, then add one corner algorithm a day: Sune, Antisune, then the rest.</li></ol></div>
+</section>
+
+<section id="v-fewer" hidden>
+<h2>Fewer algorithms</h2>
+<p class="lead">I had a computer try every small set of algorithms, built from 140 versions of the 57 OLL algorithms, to find the fewest that still solve every case.</p>
+<div id="ladder"></div>
+<p class="tip">Moves per solve is the average over all 57 cases from all 4 angles, counting each turn of the top. Fewer algorithms always costs moves, and nothing short of all 57 beats 2-look on speed.</p>
+
+<h3>Best value: your 4 algorithms in the best order</h3>
+<p class="tip">The same 4 you know, but the computer picks the order for each case. Never more than 3 runs, and only about half a move slower than 2-look.</p>
+<div class="box" id="set4"></div>
+
+<h3>New: 3 algorithms</h3>
+<p class="tip">Found by the search. It's really 2 shapes to remember: Sune, and the L alg played forward and backward. Never more than 3 runs.</p>
+<div class="box" id="set3"></div>
+
+<h3>Fewest: 2 algorithms</h3>
+<p class="tip">Alg A and Sune in the best order: never more than 4 runs.</p>
+<div class="box" id="set2"></div>
+<p class="tip">Sample cases with the order each set uses. Every case card has tabs for Full OLL, 2-look, 4 algs, 3 algs and 2 algs, so you can watch any case solved each way.</p>
+<div class="grid" id="exCases"></div>
+
+<h3>If you forget the order</h3>
+<p class="tip">This rule always works with just Alg A and Sune. It takes more runs (up to 6), but you never need to look anything up.</p>
+<div class="box"><p><b>Step 1: cross with Alg A (up to 3 times)</b></p><ol class="steps"><li>Dot: any angle, do Alg A.</li><li>L: hold the two yellow edges at the back and left, do Alg A.</li><li>Line: hold it left to right, do Alg A.</li></ol>
+<p style="margin-top:10px"><b>Step 2: corners with Sune (up to 3 times)</b></p><ol class="steps"><li>1 corner up: turn the top so it sits front-left.</li><li>0 or 2 corners up: turn the top so the front-left corner shows yellow on its left side.</li><li>Do Sune and look again.</li></ol></div>
+<div class="grid" id="minEdges"></div>
+<p class="tip" style="margin-top:14px">Also from the search: no set of 4 or fewer can always finish in 2 runs. The smallest that can is 5 algorithms (about 16.8 moves). A single algorithm, R U R' U' R' F R F', can solve every case on its own, but it takes up to 5 runs and about 33 moves.</p>
+</section>
+
+<section id="v-blocks" hidden>
+<h2>Building blocks</h2>
+<p class="lead">Most OLL algorithms are made of the same few pieces. Learn the pieces once, then a long algorithm is just 2 or 3 names.</p>
+<div class="grid" id="blocks"></div>
+<h3>Algorithms made of blocks <span class="muted" id="builtCount"></span></h3>
+<p class="tip">At least 60% of each of these is blocks. Tap one to play it. In the player, blocks show as labelled groups.</p>
+<div id="built"></div>
+</section>
+
+<section id="v-all" hidden>
+<h2>All 57 OLL cases</h2>
+<p class="lead">Every case grouped by the shape the yellow makes on top. Each card shows its one-algorithm solution and the 2-look route that solves it with the 10 you already know.</p>
+<div class="scroll" id="grpNav"></div>
+<div id="lib"></div>
+</section>
+
+<section id="v-practice" hidden>
+<h2>Practice: spot it, pick it, do it</h2>
+<p class="lead">You get a random case. Choose the Look 1 algorithm, watch it, then choose the Look 2 algorithm.</p>
+<div class="pools" role="group" aria-label="Which cases">
+<button class="opt" data-pool="all">All 57</button><button class="opt" data-pool="ocll">Cross done (7)</button><button class="opt" data-pool="dot">Dot cases (8)</button>
+</div>
+<div class="box" id="prBox"></div>
+<div class="sc"><button class="opt pri" id="newCase">New case</button><span id="score"></span><button class="opt" id="resetScore">Reset score</button></div>
+</section>
+
+<section id="v-pll" hidden>
+<h2>2-look PLL: 6 algorithms, not 21</h2>
+<p class="lead">The top is yellow. Now move the pieces so every side matches. Fix the corners first, then the edges. Tap any card to load it on the cube. The arrows show where each piece goes.</p>
+<div class="route" aria-label="The route"><div><b>Your case</b>any of 21</div><i>→</i><div><b>Look 1</b>corners: 2 algs</div><i>→</i><div><b>Look 2</b>edges: 4 algs</div></div>
+<div class="box"><p><b>How to read the sides</b></p><ol class="steps"><li><b>Headlights:</b> the two corners on a side are the same color.</li><li><b>Bar:</b> all three stickers on a side match.</li><li><b>Block:</b> two stickers next to each other match.</li><li>Count the sides whose corners match. 4 sides: only edges are left. 1 side: two neighbour corners swap. 0 sides: two diagonal corners swap (or it's E perm).</li></ol></div>
+<h3>Look 1: fix the corners</h3>
+<p class="tip">Only look at the corners. If all 4 sides already have headlights, skip to Look 2.</p>
+<div class="grid" id="plook1"></div>
+<h3>Look 2: fix the edges</h3>
+<p class="tip">Every side has headlights now. Find the solid bar if there is one.</p>
+<div class="grid" id="plook2"></div>
+<div class="box"><p><b>How to drill it</b></p><ol class="steps"><li>Learn T perm and Ua perm first: they come up the most.</li><li>Step through each move slowly while you copy it, then raise the speed.</li><li>Use PLL practice to learn to read cases from any angle. Drag the cube to see the back.</li></ol></div>
+</section>
+
+<section id="v-pllfewer" hidden>
+<h2>Fewer PLL algorithms</h2>
+<p class="lead">I had a computer try every set of 1, 2, 3 and 4 algorithms, built from 42 versions of the 21 PLL algorithms (normal, backwards and mirrored), on all 288 ways the last layer can sit.</p>
+<div id="pladder"></div>
+<p class="tip">Moves per solve is the average over all 288 last-layer positions, weighted by how often each comes up, counting every turn of the top. Full PLL is still the fastest.</p>
+<h3>New: 4 algorithms, always 2 looks</h3>
+<p class="tip">Faster than 2-look PLL (about 3.5 moves less on average) with 2 fewer algorithms, and never more than 2 runs. Ja and Jb are mirror twins, so it's really 3 shapes.</p>
+<div class="box" id="pset4"></div>
+<h3>New: 3 algorithms</h3>
+<p class="tip">Drop Jb. Still faster than 2-look on average, but some cases need 3 runs.</p>
+<div class="box" id="pset3"></div>
+<h3>Fewest: 2 algorithms</h3>
+<p class="tip">Just Aa and Ua, the two shortest PLLs. About the same speed as 2-look PLL, up to 4 runs.</p>
+<div class="box" id="pset2"></div>
+<p class="tip">Sample cases with the order each set uses. Every PLL card has tabs for Full PLL, 2-look, 4, 3 and 2 algs.</p>
+<div class="grid" id="pexCases"></div>
+<p class="tip" style="margin-top:14px">Also from the search: no single PLL algorithm can solve every case, however many times you repeat it. 4 is the fewest that always finish in 2 runs. The best 5-algorithm set (adding left-hand mirrors of Aa and Ja) gets to about 16.0 moves.</p>
+</section>
+
+<section id="v-pllall" hidden>
+<h2>All 21 PLL cases</h2>
+<p class="lead">Grouped by what the corners do. Arrows show where each piece goes. The number in the corner is how often the case comes up.</p>
+<div class="scroll" id="pgrpNav"></div>
+<div id="plib"></div>
+</section>
+
+<section id="v-pllpractice" hidden>
+<h2>PLL practice: name it</h2>
+<p class="lead">You get a random PLL from a random angle. Drag the cube to see the back, then pick its name. The cube then shows you the solve.</p>
+<div class="pools" role="group" aria-label="Which cases">
+<button class="opt" data-ppool="all">All 21</button><button class="opt" data-ppool="two">2-look six</button><button class="opt" data-ppool="easy">Common 9</button>
+</div>
+<div class="box" id="pqBox"></div>
+<div class="sc"><button class="opt pri" id="pnewCase">New case</button><span id="pscore"></span><button class="opt" id="presetScore">Reset score</button></div>
+</section>
+
+<section id="v-moves" hidden>
+<h2>How to read the moves</h2>
+<p class="lead">Hold the cube with yellow on top and the front facing you. A letter means turn that face clockwise as if you were looking straight at it. An apostrophe (') means the other way, and 2 means twice. Lower-case letters turn two layers.</p>
+<div class="mvgrid" id="moves"></div>
+</section>
+</div>
+</main>
+<script>
+// ---- cube model (shared by page and tests) ----
+const COL={U:'Y',D:'W',F:'G',B:'B',R:'O',L:'R'};
+const FACES={U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1],R:[1,0,0],L:[-1,0,0]};
+function solved(){
+  const s=[];let id=0;
+  for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
+    const p=[x,y,z];
+    for(const f in FACES){const n=FACES[f];
+      if((n[0]&&n[0]===x)||(n[1]&&n[1]===y)||(n[2]&&n[2]===z))
+        s.push({p:[x,y,z],n:n.slice(),c:COL[f],id:id++,pc:x+','+y+','+z});
+    }
+  }
+  return s;
+}
+// move table: axis index, layers (coords), sign: +1 means clockwise seen from +axis
+const AX={x:0,y:1,z:2};
+const MOVES={
+  R:[0,[1],1],L:[0,[-1],-1],U:[1,[1],1],D:[1,[-1],-1],F:[2,[1],1],B:[2,[-1],-1],
+  r:[0,[0,1],1],l:[0,[-1,0],-1],u:[1,[0,1],1],d:[1,[-1,0],-1],f:[2,[0,1],1],b:[2,[-1,0],-1],
+  M:[0,[0],-1],E:[1,[0],-1],S:[2,[0],1],
+  x:[0,[-1,0,1],1],y:[1,[-1,0,1],1],z:[2,[-1,0,1],1]
+};
+function parse(str){
+  return str.replace(/[()]/g,' ').trim().split(/\s+/).filter(Boolean).map(t=>{
+    const m=t.match(/^([RLUDFBrludfbMESxyz])(w?)(2?)('?)(2?)$/);
+    if(!m) throw new Error('bad move '+t);
+    let b=m[1];if(m[2])b=b.toLowerCase();
+    const n=(m[3]||m[5])?2:1;const prime=!!m[4];
+    return {b,q:n===2?2:(prime?-1:1),t:b+(n===2?'2':'')+(prime&&n!==2?"'":'')};
+  });
+}
+function inv(mv){return {b:mv.b,q:mv.q===2?2:-mv.q,t:mv.b+(mv.q===2?'2':(mv.q===1?"'":''))};}
+function invSeq(seq){return seq.slice().reverse().map(inv);}
+function rot(v,a,k){ // rotate int vector about axis a by k quarter turns, k>0 = counterclockwise from +axis
+  k=((k%4)+4)%4;let [x,y,z]=v;
+  for(let i=0;i<k;i++){
+    if(a===0){[y,z]=[-z,y];}else if(a===1){[z,x]=[-x,z];}else{[x,y]=[-y,x];}
+  }
+  return [x,y,z];
+}
+function inLayer(mv,p){const m=MOVES[mv.b];return m[1].includes(p[m[0]]);}
+function apply(s,seq){
+  for(const mv of seq){const m=MOVES[mv.b];const k=-m[2]*mv.q; // clockwise = -90deg
+    for(const st of s){if(m[1].includes(st.p[m[0]])){st.p=rot(st.p,m[0],k);st.n=rot(st.n,m[0],k);}}
+  }
+  return s;
+}
+function clone(s){return s.map(t=>({p:t.p.slice(),n:t.n.slice(),c:t.c,id:t.id,pc:t.pc,tag:t.tag}));}
+function key(p,n){return p.join(',')+'|'+n.join(',');}
+function index(s){const m={};for(const t of s)m[key(t.p,t.n)]=t;return m;}
+function at(s,p,n){return index(s)[key(p,n)];}
+// last layer sticker slots, view: front=+z at bottom of diagram, back at top
+const LLU=[];for(let z=-1;z<=1;z++)for(let x=-1;x<=1;x++)LLU.push([[x,1,z],[0,1,0]]);
+const LLS={B:[[1,1,-1],[0,1,-1],[-1,1,-1]].map(p=>[p,[0,0,-1]]),
+  F:[[-1,1,1],[0,1,1],[1,1,1]].map(p=>[p,[0,0,1]]),
+  L:[[-1,1,-1],[-1,1,0],[-1,1,1]].map(p=>[p,[-1,0,0]]),
+  R:[[1,1,1],[1,1,0],[1,1,-1]].map(p=>[p,[1,0,0]])};
+// pattern: which LL stickers are yellow. returns {u:[9 bools],F:[3],B:[3],L:[3],R:[3]}
+function pattern(s){const ix=index(s);const y=([p,n])=>ix[key(p,n)].c==='Y';
+  return {u:LLU.map(y),F:LLS.F.map(y),B:LLS.B.map(y),L:LLS.L.map(y),R:LLS.R.map(y)};}
+function patStr(P){return P.u.map(b=>b?1:0).join('')+P.F.map(b=>b?1:0).join('')+P.R.map(b=>b?1:0).join('')+P.B.map(b=>b?1:0).join('')+P.L.map(b=>b?1:0).join('');}
+function topDone(s){return pattern(s).u.every(Boolean);}
+function edgesDone(s){const u=pattern(s).u;return u[1]&&u[3]&&u[5]&&u[7];}
+function centersOK(s){const ix=index(s);return ix[key([0,1,0],[0,1,0])].c==='Y';}
+// F2L intact: every sticker not in y=1 layer matches its face center
+function f2lOK(s){const ix=index(s);
+  for(const t of s){if(t.p[1]===1)continue;
+    const cp=t.n.map(v=>v);const c=ix[key(cp,t.n)];if(!c||c.c!==t.c)return false;}
+  return ix[key([0,1,0],[0,1,0])].c==='Y';}
+const AUF=['', 'U', "U'", 'U2'];
+const EDGE_ALGS=[
+  {k:'line',name:'Line',alg:"F R U R' U' F'"},
+  {k:'l',name:'L shape',alg:"f R U R' U' f'"},
+  {k:'dot',name:'Dot',alg:"F R U R' U' F' f R U R' U' f'"}
+];
+const CORNER_ALGS=[
+  {k:'sune',name:'Sune',alg:"R U R' U R U2 R'"},
+  {k:'anti',name:'Antisune',alg:"R U2 R' U' R U' R'"},
+  {k:'h',name:'H',alg:"R U R' U R U' R' U R U2 R'"},
+  {k:'pi',name:'Pi',alg:"R U2 R2 U' R2 U' R2 U2 R"},
+  {k:'head',name:'Headlights',alg:"R2 D R' U2 R D' R' U2 R'"},
+  {k:'t',name:'T',alg:"r U R' U' r' F R F'"},
+  {k:'bow',name:'Bowtie',alg:"F' r U R' U' r' F R"}
+];
+// find 2-look path from state s. returns [{label,auf,algName,k,moves}]
+function twoLook(s){
+  const out=[];let cur=clone(s);
+  if(!edgesDone(cur)){
+    let found=null;
+    for(const e of EDGE_ALGS){for(const a of AUF){const seq=parse((a+' '+e.alg).trim());
+      const t=apply(clone(cur),seq);if(edgesDone(t)){found={step:1,auf:a,e,seq};break;}}if(found)break;}
+    if(!found)throw new Error('no edge alg');
+    out.push(found);apply(cur,found.seq);
+  }else out.push({step:1,skip:true});
+  if(!topDone(cur)){
+    let found=null;
+    for(const e of CORNER_ALGS){for(const a of AUF){const seq=parse((a+' '+e.alg).trim());
+      const t=apply(clone(cur),seq);if(topDone(t)){found={step:2,auf:a,e,seq};break;}}if(found)break;}
+    if(!found)throw new Error('no corner alg');
+    out.push(found);apply(cur,found.seq);
+  }else out.push({step:2,skip:true});
+  return out;
+}
+// Sune-only rule for corners (edges oriented): returns list of {auf,seq}
+// rule: one corner up -> put it front-left. none/two -> put a corner so its yellow faces left at front-left.
+const SUNE="R U R' U R U2 R'";
+function cornerUp(s,x,z){return at(s,[x,1,z],[0,1,0]).c==='Y';}
+function suneRule(s){const ups=[[-1,1],[1,1],[1,-1],[-1,-1]].filter(([x,z])=>cornerUp(s,x,z)).length;
+  if(ups===1) return cornerUp(s,-1,1);
+  return at(s,[-1,1,1],[-1,0,0]).c==='Y';}
+function suneOnly(s){const out=[];let cur=clone(s);let guard=0;
+  while(!topDone(cur)&&guard++<6){let ok=null;
+    for(const a of AUF){const t=a?apply(clone(cur),parse(a)):clone(cur);if(suneRule(t)){ok=a;break;}}
+    if(ok===null)return null;
+    const seq=parse((ok+' '+SUNE).trim());out.push({auf:ok,seq});apply(cur,seq);
+  }
+  return topDone(cur)?out:null;
+}
+
+// ---- fewer-algorithm routes ----
+const FRU="F R U R' U' F'";
+const ANTI="R U2 R' U' R U' R'";
+// 2-alg edge rule: dot any angle; L with yellow edges back+left; line left-right
+function fruRule(s){const u=pattern(s).u;const n=[u[1],u[3],u[5],u[7]].filter(Boolean).length;
+  return n===0||(n===2&&((u[3]&&u[5])||(u[1]&&u[3])));}
+function fruEdges(s){const out=[];const cur=clone(s);let g=0;
+  while(!edgesDone(cur)&&g++<4){const a=AUF.find(x=>fruRule(x?apply(clone(cur),parse(x)):cur));if(a===undefined)return null;
+    const seq=parse((a+' '+FRU).trim());out.push({auf:a,name:'Alg A',alg:FRU,seq});apply(cur,seq);}
+  return edgesDone(cur)?out:null;}
+function twoAlgRule(s){const e=fruEdges(s);if(!e)return null;const cur=clone(s);for(const x of e)apply(cur,x.seq);
+  const c=suneOnly(cur);if(!c)return null;
+  return [...e.map(x=>({step:1,auf:x.auf,name:'Alg A',alg:FRU})),...c.map(x=>({step:2,auf:x.auf,name:'Sune',alg:SUNE}))];}
+function bfs(s,algs,goal,max){if(goal(s))return [];let front=[{s,path:[]}];
+  for(let d=0;d<max;d++){const nf=[];for(const f of front)for(const e of algs)for(const a of AUF){
+    const seq=parse((a+' '+e.alg).trim());const t=apply(clone(f.s),seq);const p=[...f.path,{auf:a,name:e.name,alg:e.alg,seq}];
+    if(goal(t))return p;nf.push({s:t,path:p});}front=nf;}
+  return null;}
+const FOUR_E=[{name:'Line alg',alg:FRU},{name:'L alg',alg:"f R U R' U' f'"}];
+const FOUR_C=[{name:'Sune',alg:SUNE},{name:'Antisune',alg:ANTI}];
+function fourAlgRule(s){const e=bfs(s,FOUR_E,edgesDone,2);if(!e)return null;const cur=clone(s);for(const x of e)apply(cur,x.seq);
+  const c=bfs(cur,FOUR_C,topDone,2);if(!c)return null;
+  return [...e.map(x=>({step:1,auf:x.auf,name:x.name,alg:x.alg})),...c.map(x=>({step:2,auf:x.auf,name:x.name,alg:x.alg}))];}
+
+// best order for a fixed set of algorithms: fewest moves (AUF counts 1), at most maxRuns runs
+const mvLen=seq=>seq.filter(m=>!'xyz'.includes(m.b)).length;
+function bestRoute(s,algs,maxRuns){
+  const P=algs.map(a=>({...a,seq:parse(a.alg)}));const A=AUF.map(u=>u?parse(u):[]);
+  if(topDone(s))return [];
+  let best=null;const seen=new Map();let front=[{s,cost:0,path:[]}];seen.set(patStr(pattern(s)),0);
+  for(let r=1;r<=maxRuns;r++){const next=new Map();
+    for(const f of front)for(let ai=0;ai<4;ai++)for(const a of P){
+      const cost=f.cost+mvLen(a.seq)+(ai?1:0);if(best&&cost>=best.cost)continue;
+      const st=apply(clone(f.s),[...A[ai],...a.seq]);const path=[...f.path,{run:r,auf:AUF[ai],name:a.name,alg:a.alg,seq:[...A[ai],...a.seq]}];
+      if(topDone(st)){if(!best||cost<best.cost)best={cost,path};continue;}
+      const k=patStr(pattern(st));const old=seen.get(k);if(old!==undefined&&old<=cost)continue;seen.set(k,cost);
+      const n=next.get(k);if(!n||n.cost>cost)next.set(k,{s:st,cost,path});}
+    front=[...next.values()];}
+  return best?best.path:null;}
+const SETS={
+  four:{algs:[{name:'Line alg',alg:FRU},{name:'L alg',alg:"f R U R' U' f'"},{name:'Sune',alg:SUNE},{name:'Antisune',alg:ANTI}],runs:3},
+  three:{algs:[{name:'Sune',alg:SUNE},{name:'L alg',alg:"f R U R' U' f'"},{name:'L back',alg:"f U R U' R' f'"}],runs:3},
+  two:{algs:[{name:'Alg A',alg:FRU},{name:'Sune',alg:SUNE}],runs:4}
+};
+const fourAlg=s=>bestRoute(s,SETS.four.algs,SETS.four.runs);
+const threeAlg=s=>bestRoute(s,SETS.three.algs,SETS.three.runs);
+const twoAlg=s=>bestRoute(s,SETS.two.algs,SETS.two.runs);
+if(typeof module!=='undefined')module.exports={solved,parse,inv,invSeq,apply,clone,pattern,patStr,topDone,edgesDone,f2lOK,centersOK,twoLook,suneOnly,EDGE_ALGS,CORNER_ALGS,AUF,MOVES,at,index,key,SUNE,FRU,ANTI,twoAlg,fourAlg,threeAlg,twoAlgRule,fourAlgRule,bestRoute,SETS,mvLen,fruEdges,bfs};
+
+// ---- PLL ----
+const PLL_ALGS={
+Aa:"x R' U R' D2 R U' R' D2 R2 x'",Ab:"x R2 D2 R U R' D2 R U' R x'",E:"x' R U' R' D R U R' D' R U R' D R U' R' D' x",
+F:"R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R",Ga:"R2 U R' U R' U' R U' R2 U' D R' U R D'",Gb:"R' U' R U D' R2 U R' U R U' R U' R2 D",
+Gc:"R2 U' R U' R U R' U R2 U D' R U' R' D",Gd:"R U R' U' D R2 U' R U' R' U R' U R2 D'",H:"M2 U M2 U2 M2 U M2",
+Ja:"x R2 F R F' R U2 r' U r U2 x'",Jb:"R U R' F' R U R' U' R' F R2 U' R'",Na:"R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'",
+Nb:"R' U R U' R' F' U' F R U R' F R' F' R U' R",Ra:"R U' R' U' R U R D R' U' R D' R' U2 R'",Rb:"R2 F R U R U' R' F' R U2 R' U2 R",
+T:"R U R' U' R' F R2 U' R' U' R U R' F'",Ua:"M2 U M U2 M' U M2",Ub:"M2 U' M U2 M' U' M2",V:"R U' R U R' D R D' R U' D R2 U R2 D' R2",
+Y:"F R U' R' U' R U R' F' R U R' U' R' F R F'",Z:"M' U M2 U M2 U M' U2 M2"};
+function isSolved(s){const ix=index(s);for(const t of s){const c=ix[key(t.n,t.n)];if(!c||c.c!==t.c)return false;}return true;}
+const UQ=[[],parse('U'),parse('U2'),parse("U'")];
+function solvedUpToU(s){for(let k=0;k<4;k++){if(isSolved(apply(clone(s),UQ[k])))return k;}return -1;}
+function sideCols(s){const ix=index(s);const o={};for(const f of ['F','R','B','L'])o[f]=LLS[f].map(([p,n])=>ix[key(p,n)].c);return o;}
+const sideKey=s=>{const o=sideCols(s);return o.F.join('')+o.R.join('')+o.B.join('')+o.L.join('');};
+function cornersOK(s){const ix=index(s);const cen=n=>ix[key(n,n)].c;
+ for(let k=0;k<4;k++){const t=apply(clone(s),UQ[k]);const j=index(t);let ok=true;
+  for(const f of ['F','R','B','L']){const a=LLS[f];for(const i of [0,2]){const [p,n]=a[i];if(j[key(p,n)].c!==cen(n))ok=false;}}if(ok)return true;}return false;}
+const lastTurn=k=>({final:true,auf:AUF[[0,1,3,2][k]]||'',name:'Last turn',alg:''});
+// fewest moves with a set of algorithms, at most maxRuns runs, finishing with the top turn
+function pllRoute(s,algs,maxRuns){
+ const P=algs.map(a=>({...a,seq:parse(a.alg)}));const A=AUF.map(u=>u?parse(u):[]);
+ const k0=solvedUpToU(s);if(k0>=0)return k0?[lastTurn(k0)]:[];
+ let best=null;const seen=new Map([[sideKey(s),0]]);let front=[{s,cost:0,path:[]}];
+ for(let r=1;r<=maxRuns;r++){const next=new Map();
+  for(const f of front)for(let ai=0;ai<4;ai++)for(const a of P){
+   const cost=f.cost+mvLen(a.seq)+(ai?1:0);if(best&&cost>=best.cost)continue;
+   const st=apply(clone(f.s),[...A[ai],...a.seq]);const path=[...f.path,{run:r,auf:AUF[ai],name:a.name,alg:a.alg}];
+   const k=solvedUpToU(st);if(k>=0){const c2=cost+(k?1:0);if(!best||c2<best.cost)best={cost:c2,path:k?[...path,lastTurn(k)]:path};continue;}
+   const sk=sideKey(st);const old=seen.get(sk);if(old!==undefined&&old<=cost)continue;seen.set(sk,cost);
+   const n=next.get(sk);if(!n||n.cost>cost)next.set(sk,{s:st,cost,path});}
+  front=[...next.values()];}
+ return best?best.path:null;}
+const PLL_CORNERS=[{k:'T',name:'T perm',alg:PLL_ALGS.T},{k:'Y',name:'Y perm',alg:PLL_ALGS.Y}];
+const PLL_EDGES=[{k:'Ua',name:'Ua perm',alg:PLL_ALGS.Ua},{k:'Ub',name:'Ub perm',alg:PLL_ALGS.Ub},{k:'H',name:'H perm',alg:PLL_ALGS.H},{k:'Z',name:'Z perm',alg:PLL_ALGS.Z}];
+// 2-look PLL: corners with T or Y, then edges with Ua, Ub, H or Z, then the last top turn
+function twoLookPLL(s){const out=[];let cur=clone(s);
+ if(!cornersOK(cur)){let f=null;for(const e of PLL_CORNERS){for(const a of AUF){const seq=parse((a+' '+e.alg).trim());if(cornersOK(apply(clone(cur),seq))){f={step:1,auf:a,name:e.name,alg:e.alg,k:e.k,seq};break;}}if(f)break;}
+  if(!f)throw new Error('no corner perm');out.push(f);apply(cur,f.seq);}
+ if(solvedUpToU(cur)<0){let f=null;for(const e of PLL_EDGES){for(const a of AUF){const seq=parse((a+' '+e.alg).trim());if(solvedUpToU(apply(clone(cur),seq))>=0){f={step:2,auf:a,name:e.name,alg:e.alg,k:e.k,seq};break;}}if(f)break;}
+  if(!f)throw new Error('no edge perm');out.push(f);apply(cur,f.seq);}
+ const k=solvedUpToU(cur);if(k)out.push(lastTurn(k));return out;}
+const PLL_SETS={
+ four:{algs:['Aa','Ja','Jb','Ua'].map(k=>({name:k+' perm',alg:PLL_ALGS[k]})),runs:2},
+ three:{algs:['Aa','Ja','Ua'].map(k=>({name:k+' perm',alg:PLL_ALGS[k]})),runs:3},
+ two:{algs:['Aa','Ua'].map(k=>({name:k+' perm',alg:PLL_ALGS[k]})),runs:4}
+};
+if(typeof module!=='undefined')Object.assign(module.exports,{PLL_ALGS,isSolved,solvedUpToU,sideCols,cornersOK,pllRoute,twoLookPLL,PLL_SETS,PLL_CORNERS,PLL_EDGES,LLS});
+
+// ---- CFOP solver: scramble, cross, F2L (shared by page and tests) ----
+const SOLVED_IX=(()=>{const m={};solved().forEach((t,i)=>{m[key(t.p,t.n)]=i;});return m;})();
+const FACE_MOVES=[];for(const f of 'UDFBRL')for(const s of ['',"'",'2'])FACE_MOVES.push(f+s);
+// facelet permutation for each face move: slot i goes to PERM[m][i]
+const PERM={};for(const m of FACE_MOVES){const s=apply(solved(),parse(m));const p=new Int16Array(54);for(const t of s)p[t.id]=SOLVED_IX[key(t.p,t.n)];PERM[m]=p;}
+const slotOf=t=>SOLVED_IX[key(t.p,t.n)];
+const COLN={W:'white',Y:'yellow',G:'green',B:'blue',O:'orange',R:'red'};
+const isCenter=pc=>pc.split(',').filter(v=>v==='0').length===2;
+const pieceStickers=(s,pc)=>s.filter(t=>t.pc===pc);
+const centerCol=(s,n)=>at(s,n,n).c;
+// random-move scramble: no face twice in a row, no R L R style repeats on one axis
+function scramble(n,rnd){rnd=rnd||Math.random;const ax={U:0,D:0,R:1,L:1,F:2,B:2};const out=[];
+ while(out.length<n){const f='UDRLFB'[Math.floor(rnd()*6)];const l=out[out.length-1],l2=out[out.length-2];
+  if(l&&l[0]===f)continue;if(l&&l2&&ax[l[0]]===ax[f]&&ax[l2[0]]===ax[f])continue;
+  out.push(f+['',"'",'2'][Math.floor(rnd()*3)]);}
+ return out.join(' ');}
+// breadth-first search on a few tracked stickers (by slot), all must reach their home slot
+function trackBFS(slots,homes,moves,maxD){const goal=slots.every((v,i)=>v===homes[i]);if(goal)return [];
+ const k=a=>a.join(',');const seen=new Set([k(slots)]);let front=[{a:slots,path:[]}];
+ for(let d=0;d<maxD;d++){const nf=[];
+  for(const f of front)for(const m of moves){const last=f.path[f.path.length-1];if(last&&last[0]===m[0])continue;
+   const P=PERM[m];const a=f.a.map(v=>P[v]);const kk=k(a);if(seen.has(kk))continue;seen.add(kk);
+   const path=[...f.path,m];if(a.every((v,i)=>v===homes[i]))return path;nf.push({a,path});}
+  front=nf;}
+ return null;}
+// ---- cross on the white (bottom) face, one edge at a time ----
+function whiteEdges(s){return [...new Set(s.filter(t=>t.c==='W'&&!isCenter(t.pc)&&t.pc.split(',').filter(v=>v==='0').length===1).map(t=>t.pc))];}
+function edgeOther(s,pc){return pieceStickers(s,pc).find(t=>t.c!=='W');}
+const FACE_OF=n=>({'0,1,0':'top','0,-1,0':'bottom','0,0,1':'front','0,0,-1':'back','1,0,0':'right','-1,0,0':'left'})[n.join(',')];
+function posName(p){const parts=[];if(p[1]===1)parts.push('top');if(p[1]===-1)parts.push('bottom');
+ const h=[p[2]===1?'front':p[2]===-1?'back':'',p[0]===1?'right':p[0]===-1?'left':''].filter(Boolean).join('-');
+ if(p[1]===0)return 'middle layer, '+h;return parts.join('')+' layer, '+h;}
+function crossEdgeRead(s,pc){const w=pieceStickers(s,pc).find(t=>t.c==='W');const o=edgeOther(s,pc);
+ const where=w.p[1]===1?(w.n[1]===1?'on top, white facing up':'on top, white facing '+FACE_OF(w.n)):
+  w.p[1]===0?'in the middle layer, white facing '+FACE_OF(w.n):
+  (w.n[1]===-1?'on the bottom, under the '+COLN[centerCol(s,o.n)]+' center':'on the bottom but flipped, white facing '+FACE_OF(w.n));
+ return {name:'white-'+COLN[o.c],col:o.c,where,home:COLN[o.c]};}
+function solveCross(s0){const s=clone(s0);const steps=[];
+ const edges=whiteEdges(s);const done=[];
+ const homeSlot=pc=>{const w=solved().find(t=>t.pc===pc&&t.c==='W');return SOLVED_IX[key(w.p,w.n)];};
+ // the white sticker of each edge, found by id
+ const wid={};for(const pc of edges)wid[pc]=s.find(t=>t.pc===pc&&t.c==='W').id;
+ while(done.length<4){let best=null;
+  for(const pc of edges){if(done.includes(pc))continue;
+   const tr=[...done,pc];const cur=tr.map(p=>slotOf(s.find(t=>t.id===wid[p])));const homes=tr.map(homeSlot);
+   const path=trackBFS(cur,homes,FACE_MOVES,8);if(path&&(!best||path.length<best.path.length))best={pc,path};}
+  if(!best)throw new Error('cross search failed');
+  const read=crossEdgeRead(s,best.pc);
+  steps.push({kind:'cross',pc:best.pc,read,alg:best.path.join(' '),placed:[...done]});
+  apply(s,parse(best.path.join(' ')));
+  done.push(best.pc);}
+ return {steps,state:s};}
+function crossOK(s){return whiteEdges(s).every(pc=>pieceStickers(s,pc).every(t=>t.c===centerCol(s,t.n)));}
+// ---- F2L ----
+// slot pieces by colors, read from the current centers
+function pieceByCols(s,cols){const want=[...cols].sort().join('');const by={};for(const t of s)(by[t.pc]||(by[t.pc]=[])).push(t);
+ for(const pc in by){if(by[pc].map(t=>t.c).sort().join('')===want)return pc;}return null;}
+function pairSolved(s,a,b){const c=pieceByCols(s,['W',a,b]),e=pieceByCols(s,[a,b]);
+ return [c,e].every(pc=>pieceStickers(s,pc).every(t=>t.c===centerCol(s,t.n)));}
+const SLOT_PAIRS=[['G','O'],['O','B'],['B','R'],['R','G']];
+const ROTS=['',"y","y2","y'"];
+// whole-cube turn that brings the pair's slot to front-right
+function rotFor(s,a,b){for(const r of ROTS){const t=r?apply(clone(s),parse(r)):s;const F=centerCol(t,[0,0,1]),R=centerCol(t,[1,0,0]);if(F===a&&R===b||F===b&&R===a)return {r,t};}return null;}
+const UL_OR_FR=p=>p[1]===1||(p[0]===1&&p[2]===1);
+// key for the table: slot of the corner's white sticker + slot of the edge sticker that has the front center's color
+function f2lKey(t){const F=centerCol(t,[0,0,1]),R=centerCol(t,[1,0,0]);
+ const c=pieceByCols(t,['W',F,R]),e=pieceByCols(t,[F,R]);const cw=pieceStickers(t,c).find(x=>x.c==='W');const ef=pieceStickers(t,e).find(x=>x.c===F);
+ return {key:slotOf(cw)+','+slotOf(ef),cp:cw.p,ep:ef.p,ok:UL_OR_FR(cw.p)&&UL_OR_FR(ef.p),c,e,cw,ef,F,R};}
+function f2lRead(t,k){const cw=k.cw,ef=k.ef;
+ const corner=cw.p[1]===1?(cw.n[1]===1?'corner on top, white facing up':'corner on top, white facing '+FACE_OF(cw.n)):
+  (cw.n[1]===-1?'corner in its slot':'corner in its slot but twisted, white facing '+FACE_OF(cw.n));
+ const eo=pieceStickers(t,k.e).find(x=>x!==ef);
+ const edge=ef.p[1]===1?'edge on top':(ef.n[2]===1?'edge in its slot':'edge in its slot but flipped');
+ let rel='';if(cw.p[1]===1&&ef.p[1]===1){const cs=pieceStickers(t,k.c).filter(x=>x.c!=='W');
+  // a pair is joined when the corner and edge sit side by side with matching colors touching
+  const adj=Math.abs(cw.p[0]-ef.p[0])+Math.abs(cw.p[2]-ef.p[2])===1;
+  if(adj){const touch=[ef,eo].every(x=>cs.some(c=>c.c===x.c&&c.n.join()===x.n.join()));rel=touch?'They are already joined as a pair.':'They sit side by side but don’t match yet.';}
+  else rel='They are apart.';}
+ return corner[0].toUpperCase()+corner.slice(1)+'. '+edge[0].toUpperCase()+edge.slice(1)+'.'+(rel?' '+rel:'');}
+let F2L_TABLE={"13,16":"U2 R U2 R' U' R U R'","13,17":"F2 U2 F U F' U F2","13,28":"R2 U2 R' U' R U' R2","13,29":"F2 U2 R' F' R U2 F2","13,31":"U' R U2 R2 F R F'","13,32":"R U R' F' U' F","13,44":"R2 U2 R2 U' R2 U' R2","13,45":"U F' U2 F R U R'","13,49":"F' U' F R U R'","13,50":"U F' U2 F2 R' F' R","14,16":"R U2 R'","14,17":"U R U2 R' U F' U' F","14,28":"U2 F' U F U2 R U R'","14,29":"F2 U' F U' F' U2 F2","14,31":"U R U R' U2 R U' R'","14,32":"U R U' R' U F' U' F","14,44":"U R U' R' U2 R U' R'","14,45":"R U R' F R' F' R","14,49":"U R U2 R' U2 R U' R'","14,50":"U2 F' U' F","15,16":"R2 U R' U R U2 R2","15,17":"U2 R U' R' U2 F' U' F","15,28":"U2 R' U2 R2 U R2 U R","15,29":"F' U2 F","15,31":"U2 R U R'","15,32":"U2 R2 U2 F R2 F' U2 R2","15,44":"U R U2 R' U R U R'","15,45":"F' U' F U R U' R'","15,49":"R U' R' U' R U R'","15,50":"R' F' U' F U R2 U' R'","18,16":"U R2 U2 R' U' R U' R2","18,17":"U F2 U2 R' F' R U2 F2","18,28":"U' R U' R' U2 R U R'","18,29":"U2 F' U2 F2 R' F' R","18,31":"U' R U2 R' U' R U R'","18,32":"U F2 U2 F U F' U F2","18,44":"U R2 U2 R2 U' R2 U' R2","18,45":"R U2 R' F' U' F","18,49":"R U2 R2 F R F'","18,50":"U F' U' F2 R' F' R","19,16":"U' R' U2 R2 U R2 U R","19,17":"U2 F' U F","19,28":"U R U' R' U' R U R'","19,29":"F' U' F U2 F' U F","19,31":"U2 R U' R' U R U R'","19,32":"R F R U R' U' F' R'","19,44":"R U R' U2 R U R'","19,45":"F' U' F U' R U R'","19,49":"U' R U R'","19,50":"U' R2 U2 F R2 F' U2 R2","20,16":"R' F R F' U R U R'","20,17":"F' U F U' F' U' F","20,28":"U2 R U2 R' U2 R U' R'","20,29":"U' F' U' F","20,31":"R U' R'","20,32":"U2 R U2 R' U F' U' F","20,44":"U2 R U' R' U2 R U' R'","20,45":"U R U R' F R' F' R","20,49":"U2 R U R' U2 R U' R'","20,50":"R U R' U2 F' U' F","38,16":"R' U' R' U' R U R U R","38,17":"R U' R' F R' F' R","38,28":"F' U F U R U' R'","38,29":"U' R U' R' F R' F' R","38,31":"F' U2 F U2 R U R'","38,32":"R' U' R F' R' U R F","38,44":"","38,45":"R U' R U2 F R2 F' U2 R2","38,49":"R' U' R' U' R' U R U R","38,50":"R U2 R' U2 F' U' F","39,16":"U2 F' U2 F R U2 R'","39,17":"R' F R F2 U' F","39,28":"U F' U2 F R U2 R'","39,29":"R U' R' F' U' F","39,31":"U' F' U2 F R U2 R'","39,32":"U2 R U' R' F' U' F","39,44":"R2 U2 R' U' R U' R' U2 R'","39,45":"R F U R U' R' F' U' R'","39,49":"R U' R2 F R F'","39,50":"U' R U' R' F' U' F","40,16":"F' U F R U R'","40,17":"U' F' U F2 R' F' R","40,28":"R U2 R' U2 R U R'","40,29":"U2 F' U F2 R' F' R","40,31":"U' R U R' U' R U R'","40,32":"R U2 R' F' U2 F","40,44":"R U2 R U R' U R U2 R2","40,45":"R U F R U R' U' F' R'","40,49":"R U R' U' R U R'","40,50":"U F' U F2 R' F' R","46,16":"U2 R U2 R2 F R F'","46,17":"U' F' U' F2 R' F' R","46,28":"U R U2 R' U' R U R'","46,29":"R U R2 F R F' R U' R'","46,31":"U R U' R' U2 R U R'","46,32":"F' U2 F2 R' F' R","46,44":"U R2 U R2 U R2 U2 R2","46,45":"F' U2 F R U R'","46,49":"U' R2 U2 R' U' R U' R2","46,50":"U' F2 U2 R' F' R U2 F2","47,16":"U R U R'","47,17":"U R2 U2 F R2 F' U2 R2","47,28":"R U' R' U R U R'","47,29":"U R U' R' U2 F' U' F","47,31":"R U R' U R U R'","47,32":"F2 U2 R' F R U2 F2","47,44":"R U2 R' U R U R'","47,45":"U' F' U' F U R U' R'","47,49":"U R' U2 R2 U R2 U R","47,50":"F' U F","48,16":"R U R' U2 R U' R'","48,17":"R U' R' U F' U' F","48,28":"U2 R U' R'","48,29":"R U2 R' U F' U' F","48,31":"R U2 R' U2 R U' R'","48,32":"U F' U' F","48,44":"R U' R' U2 R U' R'","48,45":"R U R' U F' U' F","48,49":"R' U2 R' U R' U' R U2 R","48,50":"U2 F' U F U' F' U' F","51,16":"R U' R' U2 R U R'","51,17":"U' F' U2 F2 R' F' R","51,28":"U R U2 R2 F R F'","51,29":"U2 F' U' F2 R' F' R","51,31":"U2 R2 U2 R' U' R U' R2","51,32":"F' U2 F U F' U' F","51,44":"R2 U R2 U R2 U2 R2","51,45":"F' U F R U2 R'","51,49":"R U2 R' U' R U R'","51,50":"F U R U' R' F' R U' R'","52,16":"U' R U2 R' U2 R U' R'","52,17":"F' U' F","52,28":"U' R U R' U2 R U' R'","52,29":"U' R U' R' U F' U' F","52,31":"F' U F U2 R U R'","52,32":"R U R2 F R F2 U' F","52,44":"U' R U' R' U2 R U' R'","52,45":"U' R U R' U F' U' F","52,49":"U R U' R'","52,50":"U' R U2 R' U F' U' F","53,16":"U' R U R' U R U R'","53,17":"R' U' R F R' F' U R","53,28":"R U R'","53,29":"R2 U2 F R2 F' U2 R2","53,31":"R' U2 R2 U R2 U R","53,32":"F R' F' R","53,44":"U R U R' U2 R U R'","53,45":"U F' U' F U' R U R'","53,49":"U' R U' R' U R U R'","53,50":"R U' R' U2 F' U' F"};
+function setF2LTable(t){F2L_TABLE=t;}
+function solveF2L(s0){const s=clone(s0);const steps=[];let guard=0;
+ const todo=()=>SLOT_PAIRS.filter(([a,b])=>!pairSolved(s,a,b));
+ while(todo().length&&guard++<12){let best=null;
+  for(const [a,b] of todo()){const rt=rotFor(s,a,b);const k=f2lKey(rt.t);if(!k.ok)continue;const alg=F2L_TABLE[k.key];if(alg===undefined)continue;
+   const len=alg?alg.split(' ').length:0;const cost=len*10+(rt.r?(rt.r==='y2'?2:1):0);
+   if(!best||cost<best.cost)best={a,b,rot:rt.r,alg,k,cost,t:rt.t};}
+  if(best){const read=f2lRead(best.t,best.k);
+   steps.push({kind:'f2l',pair:[best.a,best.b],rot:best.rot,alg:best.alg,read,solvedBefore:SLOT_PAIRS.filter(([a,b])=>pairSolved(s,a,b))});
+   if(best.rot)apply(s,parse(best.rot));apply(s,parse(best.alg));
+   if(!pairSolved(s,best.a,best.b))throw new Error('pair not solved');continue;}
+  // every pair left has a piece stuck in another slot: take it out with R U R'
+  let ex=null;
+  for(const [a,b] of todo()){const k0=f2lKey(rotFor(s,a,b).t);const stuck=!UL_OR_FR(k0.cw.p)?k0.cw:k0.ef;
+   for(const r of ROTS){const t=r?apply(clone(s),parse(r)):clone(s);const st=t.find(x=>x.id===stuck.id);
+    if(st.p[0]===1&&st.p[2]===1&&st.p[1]!==1){for(const alg of ["R U R'","R U' R'","R U2 R'"]){const t2=apply(clone(t),parse(alg));
+       const free=SLOT_PAIRS.filter(([x,y])=>!pairSolved(t2,x,y)).filter(([x,y])=>{const kk=f2lKey(rotFor(t2,x,y).t);return kk.ok;}).length;
+       if(!ex||free>ex.free)ex={a,b,rot:r,alg,free,stuck:stuck.id};}
+     break;}}}
+  if(!ex)throw new Error('no extraction');
+  const piece=s.find(x=>x.id===ex.stuck);const isC=pieceStickers(s,piece.pc).length===3;
+  steps.push({kind:'free',pair:[ex.a,ex.b],rot:ex.rot,alg:ex.alg,read:'The '+COLN[ex.a]+'-'+COLN[ex.b]+' '+(isC?'corner':'edge')+' is stuck in a slot where it doesn’t belong. Pop it out to the top first.',solvedBefore:SLOT_PAIRS.filter(([a,b])=>pairSolved(s,a,b))});
+  if(ex.rot)apply(s,parse(ex.rot));apply(s,parse(ex.alg));}
+ if(todo().length)throw new Error('F2L failed');
+ return {steps,state:s};}
+if(typeof module!=='undefined')Object.assign(module.exports,{SOLVED_IX,PERM,FACE_MOVES,scramble,trackBFS,solveCross,crossOK,solveF2L,setF2LTable,pairSolved,SLOT_PAIRS,rotFor,f2lKey,f2lRead,slotOf,pieceByCols,pieceStickers,centerCol,COLN,isCenter,crossEdgeRead});
+// ---- whole solve: scramble -> cross -> F2L -> OLL -> PLL, as segments for the player ----
+const ROUTE_OLL={
+ full:(s,A)=>{if(topDone(s))return [];for(const n in A)for(const a of AUF){if(topDone(apply(clone(s),parse((a+' '+A[n]).trim()))))return [{auf:a,name:'OLL '+n,alg:A[n],oll:+n}];}return null;},
+ two:s=>twoLook(s).filter(p=>!p.skip).map(p=>({step:p.step,auf:p.auf,name:p.e.name,alg:p.e.alg,k:p.e.k})),
+ four:s=>bestRoute(s,SETS.four.algs,SETS.four.runs),three:s=>bestRoute(s,SETS.three.algs,SETS.three.runs),min:s=>bestRoute(s,SETS.two.algs,SETS.two.runs)};
+function pllCase(s){if(solvedUpToU(s)>=0)return null;for(const k in PLL_ALGS)for(const a of AUF){if(solvedUpToU(apply(clone(s),parse((a+' '+PLL_ALGS[k]).trim())))>=0)return {k,auf:a};}return null;}
+function ollCase(s,A){if(topDone(s))return null;for(const n in A)for(const a of AUF){if(topDone(apply(clone(s),parse((a+' '+A[n]).trim()))))return {n:+n,auf:a};}return null;}
+const ROUTE_PLL={
+ full:s=>{let best=null;for(const k in PLL_ALGS){const p=pllRoute(s,[{name:k+' perm',alg:PLL_ALGS[k],k}],1);if(!p)continue;
+   const c=p.reduce((t,x)=>t+mvLen(parse(x.alg||''))+(x.auf?1:0),0);if(!best||c<best.c)best={p,c};}return best?best.p:null;},
+ two:s=>twoLookPLL(s),
+ four:s=>pllRoute(s,PLL_SETS.four.algs,PLL_SETS.four.runs),three:s=>pllRoute(s,PLL_SETS.three.algs,PLL_SETS.three.runs),min:s=>pllRoute(s,PLL_SETS.two.algs,PLL_SETS.two.runs)};
+function planSolve(sc,opt,A){opt=opt||{};const oh=ROUTE_OLL[opt.oll]?opt.oll:'full',ph=ROUTE_PLL[opt.pll]?opt.pll:'full';
+ const segs=[];const start=solved();const s=clone(start);
+ segs.push({stage:'scramble',alg:sc,before:clone(s)});apply(s,parse(sc));
+ const cr=solveCross(s);cr.steps.forEach((x,i)=>{segs.push({stage:'cross',idx:i+1,alg:x.alg,read:x.read,pc:x.pc,keep:x.placed,before:clone(s)});apply(s,parse(x.alg));});
+ if(!crossOK(s))throw new Error('cross');
+ const f=solveF2L(s);let pi=0;f.steps.forEach(x=>{if(x.kind==='f2l')pi++;segs.push({stage:'f2l',idx:pi,free:x.kind==='free',auf:x.rot,alg:x.alg,read:x.read,pair:x.pair,keep:x.solvedBefore,before:clone(s)});
+  if(x.rot)apply(s,parse(x.rot));apply(s,parse(x.alg));});
+ if(!f2lOK(s))throw new Error('f2l');
+ const ocase=ollCase(s,A);const op=ROUTE_OLL[oh](s,A);if(!op)throw new Error('oll route');
+ if(!op.length)segs.push({stage:'oll',skip:true,alg:'',before:clone(s),ocase});
+ op.forEach((x,i)=>{segs.push({stage:'oll',idx:i+1,of:op.length,auf:x.auf,alg:x.alg,name:x.name,step:x.step,k:x.k,oll:x.oll,ocase:i===0?ocase:ollCase(s,A),before:clone(s)});apply(s,parse(((x.auf||'')+' '+x.alg).trim()));});
+ if(!topDone(s))throw new Error('oll');
+ const pc0=pllCase(s);const pp=ROUTE_PLL[ph](s);if(!pp)throw new Error('pll route');
+ if(!pp.filter(x=>!x.final).length)segs.push({stage:'pll',skip:true,alg:'',before:clone(s),pcase:null});
+ let r=0;const runs=pp.filter(x=>!x.final).length;
+ pp.forEach(x=>{if(x.final){segs.push({stage:'auf',auf:'',alg:x.auf,before:clone(s)});apply(s,parse(x.auf));return;}
+  r++;segs.push({stage:'pll',idx:r,of:runs,auf:x.auf,alg:x.alg,name:x.name,step:x.step,k:x.k,pcase:pllCase(s),before:clone(s)});apply(s,parse(((x.auf||'')+' '+x.alg).trim()));});
+ if(!isSolved(s))throw new Error('not solved');
+ return {segs,start,end:s,oll:oh,pll:ph,ocase,pc0};}
+if(typeof module!=='undefined')Object.assign(module.exports,{planSolve,ROUTE_OLL,ROUTE_PLL,pllCase,ollCase});
+
+</script>
+<script>
+{
+// ---------- data ----------
+const ALGS={"1": "(R U2 R') (R' F R F') U2 (R' F R F')", "2": "F (R U R' U') F' f (R U R' U') f'", "3": "f (R U R' U') f' U' F (R U R' U') F'", "4": "f (R U R' U') f' U F (R U R' U') F'", "5": "r' U2 (R U R' U) r", "6": "r U2 R' U' R U' r'", "7": "(r U R' U) R U2 r'", "8": "r' U' R U' R' U2 r", "9": "(R U R' U') R' F R2 U R' U' F'", "10": "(R U R' U) (R' F R F') R U2 R'", "11": "F' (L' U' L U) F y F (R U R' U') F'", "12": "F (R U R' U') F' U F (R U R' U') F'", "13": "F (U R U' R2) F' (R U R U' R')", "14": "(R' F R) U (R' F' R) y' (R U' R')", "15": "l' U' l (L' U' L U) l' U l", "16": "r U r' (R U R' U') r U' r'", "17": "(R U R' U) (R' F R F') U2 (R' F R F')", "18": "F (R U R' U) y' R' U2 (R' F R F')", "19": "M U (R U R' U') M' (R' F R F')", "20": "M U (R U R' U') M2 (U R U' r')", "21": "(R U R') U (R U' R') U (R U2 R')", "22": "R U2 (R2' U' R2 U') (R2' U2 R)", "23": "R2 D (R' U2 R) D' (R' U2 R')", "24": "(r U R' U') (r' F R F')", "25": "F' (r U R' U') (r' F R)", "26": "(R U2 R') U' (R U' R')", "27": "(R' U2 R) U (R' U R)", "28": "M' U' M U2' M' U' M", "29": "(R U R' U') R U' R' F' U' (F R U R')", "30": "(L F' L' F) L' U2 L d (R U R')", "31": "R' U' F U R U' R' F' R", "32": "F U R U' F' r U R' U' r'", "33": "(R U R' U') (R' F R F')", "34": "(R U R' U') x D' R' U R U' D x'", "35": "(R U2 R') (R' F R F') (R U2 R')", "36": "(L' U' L U') (L' U L U) (L F' L' F)", "37": "F R' F' R U R U' R'", "38": "(R U R' U) (R U' R' U') (R' F R F')", "39": "L F' (L' U' L U) F U' L'", "40": "R' F (R U R' U') F' U R", "41": "(R U R' U) R U2 R' F (R U R' U') F'", "42": "(R' F R F') (R' F R F') (R U R' U') (R U R')", "43": "f' (L' U' L U) f", "44": "f (R U R' U') f'", "45": "F (R U R' U') F'", "46": "R' U' (R' F R F') U R", "47": "F' (L' U' L U) (L' U' L U) F", "48": "F (R U R' U') (R U R' U') F'", "49": "(R' F R' F') R2 U2 y (R' F R F')", "50": "R' F R2 B' R2' F' R2 B R'", "51": "f (R U R' U') (R U R' U') f'", "52": "(R U R' U) R d' R U' R' F'", "53": "(l' U' L U') (L' U L U') L' U2 l", "54": "(r U R' U) (R U' R' U) R U2' r'", "55": "R U2 R2 (U' R U' R') U2 (F R F')", "56": "F (R U R' U') R F' (r U R' U') r'", "57": "(R U R' U') M' (U R U' r')"};
+ALGS[27]="R U R' U R U2 R'";
+const NAMES={1:'Runway',2:'Zamboni',3:'Anti-Mouse',4:'Mouse',5:'Lefty Square',6:'Righty Square',7:'Lightning',8:'Reverse Lightning',9:'Kite',10:'Anti-Kite',11:'Downstairs',12:'Upstairs',13:'Gun',14:'Anti-Gun',15:'Squeegee',16:'Anti-Squeegee',17:'Slash',18:'Crown',19:'Bunny',20:'Checkers',21:'H',22:'Pi',23:'Headlights',24:'T',25:'Bowtie',26:'Antisune',27:'Sune',29:'Spotted Chameleon',30:'Anti-Spotted Chameleon',31:'Couch',32:'Anti-Couch',33:'Shoelaces',34:'City',35:'Fish Salad',36:'Wario',37:'Mounted Fish',38:'Mario',39:'Fung',40:'Anti-Fung',43:'Anti-P',44:'P',45:'Suit Up',46:"Seein' Headlights",47:'Anti-Breakneck',48:'Breakneck',49:'Right Back Squeezy',50:'Right Front Squeezy',51:'Bottlecap',52:'Rice Cooker',53:'Frying Pan',54:'Anti-Frying Pan',55:'Highway',56:'Streetlights'};
+const GROUPS=[
+ {k:'ocll',name:'Cross already done',ids:[27,26,21,22,23,24,25],tip:'All four edges are yellow on top. Only corners are left: these are your Look 2 algorithms.'},
+ {k:'dot',name:'Dot',ids:[1,2,3,4,17,18,19,20],tip:'No yellow edges on top, only the center. Tell them apart by the corners and the side stickers.'},
+ {k:'co',name:'Corners done',ids:[28,57],tip:'All four corners are yellow on top. Only edges are flipped.'},
+ {k:'t',name:'T shapes',ids:[33,45],tip:'A yellow T: the middle line plus two corners on one side.'},
+ {k:'sq',name:'Squares',ids:[5,6],tip:'A yellow 2×2 square in one corner of the top.'},
+ {k:'c',name:'C shapes',ids:[34,46],tip:'A yellow C shape around the center.'},
+ {k:'w',name:'W shapes',ids:[36,38],tip:'A yellow staircase across the top.'},
+ {k:'p',name:'P shapes',ids:[31,32,43,44],tip:'A yellow 2×2 square plus one more corner: a P.'},
+ {k:'i',name:'I shapes',ids:[51,52,55,56],tip:'Just a straight yellow line through the center.'},
+ {k:'fish',name:'Fish',ids:[9,10,35,37],tip:'A yellow diagonal with a tail, like a fish.'},
+ {k:'kn',name:'Knight move',ids:[13,14,15,16],tip:'A yellow line with one corner hanging off one end.'},
+ {k:'l',name:'L shapes',ids:[47,48,49,50,53,54],tip:'A small yellow L (center and two edges), no corners up.'},
+ {k:'slb',name:'Small lightning bolts',ids:[7,8,11,12],tip:'A small yellow zigzag through the center.'},
+ {k:'blb',name:'Big lightning bolts',ids:[39,40],tip:'A yellow line with corners at opposite ends: a long zigzag.'},
+ {k:'awk',name:'Awkward',ids:[29,30,41,42],tip:'Odd shapes. Learn them by the side stickers.'}
+];
+const LOOK1_TIP={line:'Yellow line going left to right through the center. Hold it sideways.',l:'Yellow L of the center, right edge and front edge. Hold the L at front-right.',dot:'Only the center is yellow. Any angle works.'};
+const LOOK2_TIP={sune:'1 corner up. Put it front-left. The front-right corner shows yellow on the front.',anti:'1 corner up. Put it back-right. The front-left corner shows yellow on the front.',h:'No corners up. Yellow faces left and right, two on each side.',pi:'No corners up. Two yellow face left. The right corners show yellow front and back.',head:'2 corners up at the back. Two yellow face you on the front.',t:'2 corners up on the right. The left corners show yellow front and back.',bow:'2 corners up on a diagonal: back-right and front-left.'};
+const HINT={R:'Right face up, away from you',"R'":'Right face down, toward you',R2:'Right face twice',L:'Left face down, toward you',"L'":'Left face up, away from you',L2:'Left face twice',U:'Top layer to the left',"U'":'Top layer to the right',U2:'Top layer twice',D:'Bottom layer to the right',"D'":'Bottom layer to the left',D2:'Bottom layer twice',F:'Front face clockwise',"F'":'Front face counter-clockwise',F2:'Front face twice',B:'Back face: top goes left',"B'":'Back face: top goes right',B2:'Back face twice',r:'Right two layers up',"r'":'Right two layers down',r2:'Right two layers twice',l:'Left two layers down',"l'":'Left two layers up',l2:'Left two layers twice',f:'Front two layers clockwise',"f'":'Front two layers counter-clockwise',f2:'Front two layers twice',d:'Bottom two layers to the right',"d'":'Bottom two layers to the left',d2:'Bottom two layers twice',u:'Top two layers to the left',"u'":'Top two layers to the right',u2:'Top two layers twice',M:'Middle slice down, like L',"M'":'Middle slice up, like R',M2:'Middle slice twice',x:'Tilt the whole cube: front goes up',"x'":'Tilt the whole cube: front goes down',x2:'Flip the whole cube over',y:'Turn the whole cube to the left',"y'":'Turn the whole cube to the right',y2:'Turn the whole cube around',z:'Roll the whole cube clockwise',"z'":'Roll the whole cube counter-clockwise',z2:'Roll the whole cube upside down'};
+// building blocks: bigger first so they win
+const BLOCKS=[
+ {k:'line',name:'Line alg',alg:"F R U R' U' F'",note:'F, then Sexy, then F′. Also called Alg A.'},
+ {k:'lalg',name:'L alg',alg:"f R U R' U' f'",note:'Same as the Line alg with small f.'},
+ {k:'lback',name:'L back',alg:"f U R U' R' f'",note:'The L alg played backwards. Part of the new 3-algorithm set.'},
+ {k:'sune',name:'Sune',alg:"R U R' U R U2 R'",note:'7 moves, the most-used OLL piece.'},
+ {k:'anti',name:'Antisune',alg:"R U2 R' U' R U' R'",note:'Sune played backwards.'},
+ {k:'sexy',name:'Sexy',alg:"R U R' U'",note:'The most common 4-move trigger.'},
+ {k:'sledge',name:'Sledge',alg:"R' F R F'",note:'Sledgehammer. Often comes after Sexy.'},
+ {k:'lsexy',name:'Left sexy',alg:"L' U' L U",note:'The Sexy move on the left hand.'}
+].map(b=>({...b,t:parse(b.alg).map(m=>m.t)}));
+const CHIP_BLOCKS=BLOCKS.filter(b=>!['line','lalg','lback'].includes(b.k));
+function chunk(tokens,list){const out=[];let i=0;while(i<tokens.length){const b=list.find(b=>b.t.every((x,j)=>tokens[i+j]===x));
+ if(b){out.push({b,from:i,len:b.t.length});i+=b.t.length;}else{out.push({from:i,len:1});i++;}}return out;}
+const CASES={};for(const g of GROUPS)for(const n of g.ids)CASES[n]={n,name:NAMES[n]||'',g,alg:ALGS[n]};
+const OC={sune:27,anti:26,h:21,pi:22,head:23,t:24,bow:25};
+const store={get(k,d){try{const v=localStorage.getItem('oll.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('oll.'+k,JSON.stringify(v))}catch(e){}}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const algFrom=s=>parse(s).map(m=>m.t).join(' ');
+function caseState(alg,aufK){const s=apply(solved(),invSeq(parse(alg)));if(aufK)apply(s,parse(['','U','U2',"U'"][aufK]));return s;}
+function tag(s,mode){for(const t of s){t.tag=t.p[1]===1&&mode!=='full'?((mode==='edges'&&Math.abs(t.p[0])+Math.abs(t.p[2])===2)?'llc':'ll'):'';}return s;}
+const stepTxt=p=>(p.auf?p.auf+' ':'')+(p.name||p.e.name);
+
+// ---------- 2D diagram ----------
+function diag(s,mode,cls){const P=pattern(s);const T=9,G=3,A=T+G,cell=(100-2*A)/3;
+ const Y='#ffd500',off='var(--off)',any='var(--any)';
+ const isC=i=>i===0||i===2||i===6||i===8;
+ let r='';
+ P.u.forEach((y,i)=>{const cx=A+(i%3)*cell,cy=A+Math.floor(i/3)*cell;const f=mode==='edges'&&isC(i)?any:(y?Y:off);r+=`<rect x="${cx+1.2}" y="${cy+1.2}" width="${cell-2.4}" height="${cell-2.4}" rx="3" fill="${f}"/>`;});
+ const side=(arr,fn)=>arr.forEach((y,i)=>{const [x,yy,w,h]=fn(i);const c=mode==='edges'&&(i===0||i===2);if(y&&!c)r+=`<rect x="${x}" y="${yy}" width="${w}" height="${h}" rx="2" fill="${Y}"/>`;});
+ side(P.B.slice().reverse(),i=>[A+i*cell+1.2,1,cell-2.4,T-1]);
+ side(P.F,i=>[A+i*cell+1.2,100-T,cell-2.4,T-1]);
+ side(P.L,i=>[1,A+i*cell+1.2,T-1,cell-2.4]);
+ side(P.R.slice().reverse(),i=>[100-T,A+i*cell+1.2,T-1,cell-2.4]);
+ return `<svg class="${cls||'dg'}" viewBox="0 0 100 100" aria-hidden="true"><rect x="${A-1}" y="${A-1}" width="${100-2*A+2}" height="${100-2*A+2}" rx="5" fill="var(--dbg)"/>${r}</svg>`;}
+
+// ---------- 3D renderer (canvas) ----------
+const cv=$('#cv'),cx=cv.getContext('2d');
+const COLORS={Y:'#ffd500',W:'#f4f4f4',G:'#00a651',B:'#1565d8',O:'#ff6a13',R:'#d0103a',X:'#7d838f'};
+const VIEWS={angle:{yaw:-0.62,pitch:0.52},top:{yaw:0,pitch:1.3}};
+const VIEW={...VIEWS.angle};
+let dpr=1,W=300,H=300,dirty=true;
+function resize(){const b=cv.getBoundingClientRect();if(!b.width||!b.height)return;dpr=Math.min(2,window.devicePixelRatio||1);W=b.width;H=b.height;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);dirty=true;}
+const ro=new ResizeObserver(resize);ro.observe(cv);
+function rotV(v,a,t){const c=Math.cos(t),s=Math.sin(t);let [x,y,z]=v;
+ if(a===0)return [x,y*c-z*s,y*s+z*c];if(a===1)return [x*c+z*s,y,-x*s+z*c];return [x*c-y*s,x*s+y*c,z];}
+function view(v){const cy=Math.cos(VIEW.yaw),sy=Math.sin(VIEW.yaw),cp=Math.cos(VIEW.pitch),sp=Math.sin(VIEW.pitch);
+ const x=v[0]*cy+v[2]*sy,z=-v[0]*sy+v[2]*cy,y=v[1];return [x,y*cp-z*sp,y*sp+z*cp];}
+const DIST=11;
+function scr(v){const f=Math.min(W,H)*0.43*DIST/2.7;const k=f/(DIST-v[2]);return [W/2+v[0]*k,H/2-v[1]*k];}
+function shade(hex,f){const n=parseInt(hex.slice(1),16);const ch=i=>Math.max(0,Math.min(255,Math.round(((n>>i)&255)*f)));return `rgb(${ch(16)},${ch(8)},${ch(0)})`;}
+const LIGHT=(()=>{const l=[-0.35,0.8,0.6];const m=Math.hypot(...l);return l.map(v=>v/m);})();
+function tangents(n){return n[0]?[[0,1,0],[0,0,1]]:n[1]?[[1,0,0],[0,0,1]]:[[1,0,0],[0,1,0]];}
+function quad(c,u,v,h,rot){return [[h,h],[h,-h],[-h,-h],[-h,h]].map(([a,b])=>scr(view(rot([c[0]+u[0]*a+v[0]*b,c[1]+u[1]*a+v[1]*b,c[2]+u[2]*a+v[2]*b]))));}
+function poly(pts,fill,rad){cx.beginPath();const n=pts.length;
+ const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];const m0=mid(pts[n-1],pts[0]);cx.moveTo(m0[0],m0[1]);
+ for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n];const e=Math.hypot(q[0]-p[0],q[1]-p[1]);cx.arcTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2,Math.max(0,e*rad));}
+ cx.closePath();cx.fillStyle=fill;cx.fill();}
+const FACES=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+function draw(){
+ const st=PL.state;if(!st||!W)return;
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+ const an=PL.anim;let ax=-1,ang=0,mv=null;
+ if(an){mv=MOVES[an.mv.b];ax=mv[0];const t=Math.min(1,(performance.now()-an.t0)/an.dur);const e=t<.5?2*t*t:1-((-2*t+2)**2)/2;ang=e*an.k*Math.PI/2;}
+ const next=!an&&PL.i<PL.flat.length?PL.flat[PL.i].mv:null;const cs=curSeg();
+ const cub={};for(const t of st){const k=t.p.join(',');(cub[k]||(cub[k]={p:t.p,s:[]})).s.push(t);}
+ const list=Object.values(cub).map(c=>{const moving=an&&mv[1].includes(c.p[ax]);const rot=moving?(v=>rotV(v,ax,ang)):(v=>v);
+  return {c,rot,hl:next&&inLayer(next,c.p),z:view(rot(c.p))[2]};});
+ list.sort((a,b)=>a.z-b.z);
+ for(const it of list){const {c,rot}=it;
+  for(const n of FACES){const nv=view(rot(n));const fc=view(rot([c.p[0]+n[0]*.5,c.p[1]+n[1]*.5,c.p[2]+n[2]*.5]));
+   if(-nv[0]*fc[0]-nv[1]*fc[1]+nv[2]*(DIST-fc[2])<=0)continue;
+   const [u,v]=tangents(n);
+   const lf=.62+.38*Math.max(0,nv[0]*LIGHT[0]+nv[1]*LIGHT[1]+nv[2]*LIGHT[2]);
+   poly(quad([c.p[0]+n[0]*.485,c.p[1]+n[1]*.485,c.p[2]+n[2]*.485],u,v,.485,rot),it.hl?shade('#5a5f6b',lf):shade('#16171a',lf),.08);
+   const s=c.s.find(t=>t.n[0]===n[0]&&t.n[1]===n[1]&&t.n[2]===n[2]);
+   if(s){let col=s.c;if(s.tag==='llc'||(PL.focus&&s.tag==='ll'&&col!=='Y'))col='X';
+    if(cs&&PL.hl){if(cs.vis&&!cs.vis.has(s.pc)&&!isCenter(s.pc))col='X';else if(cs.yfocus&&PL.focus&&s.pc[s.pc.indexOf(',')+1]==='1'&&col!=='Y')col='X';}
+    poly(quad([c.p[0]+n[0]*.5,c.p[1]+n[1]*.5,c.p[2]+n[2]*.5],u,v,.4,rot),shade(COLORS[col],lf),.16);}
+  }
+ }
+}
+function loop(){if(dirty||PL.anim){draw();dirty=false;}requestAnimationFrame(loop);}
+// drag sideways turns the cube; a mouse can also tilt it. On touch, up/down still scrolls the page.
+{let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,e.pointerType];try{cv.setPointerCapture(e.pointerId);}catch(_){}});
+ cv.addEventListener('pointermove',e=>{if(!drag)return;VIEW.yaw+=(e.clientX-drag[0])*0.012;if(drag[2]==='mouse')VIEW.pitch=Math.max(-1.4,Math.min(1.45,VIEW.pitch+(e.clientY-drag[1])*0.01));drag=[e.clientX,e.clientY,drag[2]];dirty=true;
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.remove('on'));});
+ const end=()=>{drag=null;};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);}
+function setView(k){if(!VIEWS[k])k='angle';Object.assign(VIEW,VIEWS[k]);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===k));store.set('view',k);dirty=true;}
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+setView(store.get('view','angle'));
+
+// ---------- player ----------
+const PL={start:null,state:null,flat:[],segs:[],i:0,anim:null,playing:false,speed:store.get('speed',1),focus:store.get('focus',true),pauseLooks:true,onEnd:null,gen:0};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let busy=false;
+function curSeg(){const f=PL.flat[PL.i]||PL.flat[PL.flat.length-1];return f?PL.segs[f.seg]:(PL.segs.length===1?PL.segs[0]:null);}
+function stateAt(i){return apply(clone(PL.start),PL.flat.slice(0,i).map(o=>o.mv));}
+function cancel(){PL.gen++;PL.playing=false;PL.anim=null;busy=false;}
+function load(o){cancel();PL.start=o.state;PL.segs=o.segs||[];PL.flat=[];
+ PL.segs.forEach((g,si)=>{(g.auf?parse(g.auf):[]).forEach(mv=>PL.flat.push({mv,seg:si,auf:true}));parse(g.alg).forEach(mv=>PL.flat.push({mv,seg:si}));});
+ PL.i=0;PL.state=clone(PL.start);PL.onEnd=o.onEnd||null;PL.goal=o.goal||topDone;PL.doneMsg=o.doneMsg||'Top face is all yellow.';PL.mini=o.mini||'oll';PL.onRender=o.onRender||null;PL.hl=o.hl!==undefined?o.hl:true;
+ $('#pTitle').textContent=o.title||'';$('#pSub').textContent=o.sub||'';$('#pTabs').innerHTML=o.tabs||'';
+ renderAlg();dirty=true;if(o.auto){const g=PL.gen;setTimeout(()=>{if(g===PL.gen)play();},350);}}
+function animate(mv){const g=PL.gen;return new Promise(res=>{const m=MOVES[mv.b];const k=-m[2]*mv.q;const base=reduced?60:300;
+ const dur=base*(Math.abs(k)===2?1.45:1)/PL.speed;PL.anim={mv,k,t0:performance.now(),dur};
+ setTimeout(()=>{if(g===PL.gen)PL.anim=null;res(g===PL.gen);},dur+10);});}
+async function fwd(){if(busy||PL.i>=PL.flat.length)return false;busy=true;const ok=await animate(PL.flat[PL.i].mv);if(!ok)return false;
+ PL.i++;PL.state=stateAt(PL.i);busy=false;renderAlg();dirty=true;if(PL.i===PL.flat.length)finish();return true;}
+async function back(){if(busy||PL.i<=0)return;PL.playing=false;busy=true;const ok=await animate(inv(PL.flat[PL.i-1].mv));if(!ok)return;
+ PL.i--;PL.state=stateAt(PL.i);busy=false;renderAlg();dirty=true;}
+function finish(){PL.playing=false;renderAlg();if(PL.onEnd)PL.onEnd();}
+async function play(){if(PL.playing||busy||!PL.flat.length)return;if(PL.i>=PL.flat.length){PL.i=0;PL.state=stateAt(0);dirty=true;}const g=PL.gen;PL.playing=true;renderAlg();
+ while(PL.playing&&g===PL.gen&&PL.i<PL.flat.length){const ok=await fwd();if(!ok||g!==PL.gen||!PL.playing)break;
+  if(PL.pauseLooks&&PL.i<PL.flat.length&&PL.flat[PL.i].seg!==PL.flat[PL.i-1].seg){PL.playing=false;break;}
+  await new Promise(r=>setTimeout(r,70/PL.speed));}
+ if(g===PL.gen){PL.playing=false;renderAlg();}}
+// jump also cancels a move that is mid-turn, so taps always land
+function jump(i){const onEnd=PL.onEnd;cancel();PL.i=Math.max(0,Math.min(i,PL.flat.length));PL.state=stateAt(PL.i);renderAlg();dirty=true;if(PL.i===PL.flat.length&&PL.i&&onEnd)onEnd();}
+function chipsFor(si){let h='';const idx=[];PL.flat.forEach((o,i)=>{if(o.seg===si)idx.push(i);});
+ const chip=i=>{const o=PL.flat[i];return `<button class="mv${o.auf?' auf':''}${i<PL.i?' done':''}${i===PL.i?' cur':''}" data-j="${i}" aria-label="Go to move ${i+1}">${esc(o.mv.t)}</button>`;};
+ const aufI=idx.filter(i=>PL.flat[i].auf),mvI=idx.filter(i=>!PL.flat[i].auf);
+ h+=aufI.map(chip).join('');
+ for(const c of chunk(mvI.map(i=>PL.flat[i].mv.t),CHIP_BLOCKS)){const ids=mvI.slice(c.from,c.from+c.len);
+  h+=c.b?`<span class="blk b-${c.b.k}"><span class="bl">${esc(c.b.name)}</span><span class="bm">${ids.map(chip).join('')}</span></span>`:ids.map(chip).join('');}
+ return h;}
+function renderAlg(){
+ const el=$('#pAlg');let h='';
+ PL.segs.forEach((g,si)=>{h+=`<div class="seg"><div class="segl">${esc(g.label||'')}</div><div class="chips">${chipsFor(si)}</div></div>`;});
+ el.innerHTML=h||'<p class="pmuted">Pick an answer below to see the moves.</p>';
+ const nx=PL.flat[PL.i];const top=PL.state&&(PL.goal||topDone)(PL.state);
+ $('#nextMv').textContent=nx?nx.mv.t:(PL.flat.length?(top?'Done':'End'):'');
+ $('#nextHint').textContent=nx?((nx.auf?'Line it up: ':'')+(HINT[nx.mv.t]||'')):(PL.flat.length?(top?PL.doneMsg:'Moves finished.'):'');
+ $('#count').textContent=PL.flat.length?`${PL.i} / ${PL.flat.length}`:'';
+ $('#play').innerHTML=PL.playing?ICON.pause:ICON.play;$('#play').setAttribute('aria-label',PL.playing?'Pause':'Play');
+ const atS=PL.i===0,atE=PL.i>=PL.flat.length;
+ $('#rst').disabled=atS;$('#back').disabled=atS;$('#fwd').disabled=atE;$('#end').disabled=atE;$('#play').disabled=!PL.flat.length;
+ const cs=curSeg();const mm=cs&&cs.mini!==undefined?cs.mini:PL.mini;
+ if(PL.state)$('#mini').innerHTML=mm==='none'?'':mm==='pll'?pllDiag(PL.state,false,'mini'):diag(PL.state,'','mini');
+ const nt=$('#pNote');const nh=cs&&cs.note?cs.note:'';if(nt.dataset.h!==nh){nt.innerHTML=nh;nt.dataset.h=nh;}nt.hidden=!nh;
+ if(PL.onRender)PL.onRender();
+ const c=el.querySelector('.cur');if(c&&PL.playing)c.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+const ICON={play:'<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',pause:'<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>'};
+$('#pAlg').addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b)jump(+b.dataset.j);});
+$('#play').addEventListener('click',()=>{if(PL.playing){PL.playing=false;renderAlg();}else play();});
+$('#fwd').addEventListener('click',()=>{PL.playing=false;fwd();});
+$('#back').addEventListener('click',back);
+$('#rst').addEventListener('click',()=>jump(0));
+$('#end').addEventListener('click',()=>jump(PL.flat.length));
+const sp=$('#speed');sp.value=PL.speed;$('#spv').textContent=PL.speed+'×';
+sp.addEventListener('input',()=>{PL.speed=+sp.value;$('#spv').textContent=PL.speed+'×';store.set('speed',PL.speed);});
+const fo=$('#focus');fo.checked=PL.focus;fo.addEventListener('change',()=>{PL.focus=fo.checked;store.set('focus',PL.focus);dirty=true;});
+const pl=$('#pauseLooks');pl.addEventListener('change',()=>{PL.pauseLooks=pl.checked;});
+document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;if(e.key==='ArrowRight'){PL.playing=false;fwd();}else if(e.key==='ArrowLeft')back();else if(e.key===' '&&e.target===document.body){e.preventDefault();$('#play').click();}});
+
+// ---------- routes for a case ----------
+const ROUTES={
+ full:{t:'Full OLL'},
+ two:{t:'2-look',f:st=>twoLook(st).filter(p=>!p.skip).map(p=>({step:p.step,auf:p.auf,name:p.e.name,alg:p.e.alg}))},
+ four:{t:'4 algs',f:fourAlg},
+ three:{t:'3 algs',f:threeAlg},
+ min:{t:'2 algs',f:twoAlg}
+};
+const segsOf=path=>path.map((p,i)=>({label:(p.step?'Look '+p.step:'Run '+(i+1))+' · '+p.name+(p.auf?' (turn top '+p.auf+' first)':''),auf:p.auf,alg:p.alg}));
+const moveCount=path=>path.reduce((t,x)=>t+mvLen(parse(x.alg))+(x.auf?1:0),0);
+const pathLine=path=>{if(!path.length)return 'already solved';if(!path[0].step)return path.map(stepTxt).join(' → ');const a=path.filter(p=>p.step===1).map(stepTxt),b=path.filter(p=>p.step===2).map(stepTxt);return (a.length?a.join(', '):'cross done')+' → '+(b.length?b.join(', '):'corners done');};
+const RCACHE={};
+function openCase(n,how){const C=CASES[n];how=ROUTES[how]?how:'full';
+ const st=tag(caseState(C.alg),'focus');
+ const tabs=Object.entries(ROUTES).map(([k,r])=>`<button class="tab${how===k?' on':''}" data-case="${n}" data-how="${k}">${r.t}</button>`).join('');
+ const title=`OLL ${n}${C.name?' · '+C.name:''}`;
+ if(how==='full')load({state:st,segs:[{label:'One algorithm',alg:C.alg}],title,sub:C.g.name+' · 1 run',tabs});
+ else{const ck=how+'|'+n;const p=RCACHE[ck]||(RCACHE[ck]=ROUTES[how].f(st));load({state:st,segs:segsOf(p),title,sub:ROUTES[how].t+': '+pathLine(p)+' · '+p.length+' run'+(p.length>1?'s':'')+', '+moveCount(p)+' moves',tabs});}
+ toPlayer();}
+function openLook(k){const e=[...EDGE_ALGS,...CORNER_ALGS].find(x=>x.k===k);const look1=EDGE_ALGS.includes(e);
+ const st=tag(caseState(e.alg),look1?'edges':'focus');
+ load({state:st,segs:[{label:e.name,alg:e.alg}],title:(look1?'Look 1 · ':'Look 2 · ')+e.name,sub:look1?'Corners are grey: ignore them for now.':(LOOK2_TIP[k]||''),tabs:''});toPlayer();}
+function openEdgeRule(k){const e=EDGE_ALGS.find(x=>x.k===k);const st=tag(caseState(e.alg),'edges');const p=fruEdges(st);
+ load({state:st,segs:p.map((x,i)=>({label:'Alg A, run '+(i+1)+(x.auf?' (turn top '+x.auf+' first)':''),auf:x.auf,alg:FRU})),title:'2 algs · '+e.name+' edges',sub:'Alg A '+p.length+'× until the cross shows. Corners are grey.',tabs:''});toPlayer();}
+function openBlock(k){const b=BLOCKS.find(x=>x.k===k);const st=tag(caseState(b.alg),'focus');
+ load({state:st,segs:[{label:b.name,alg:b.alg}],title:'Block · '+b.name,sub:b.note,tabs:'',auto:true});toPlayer();}
+function openMove(t){const st=tag(solved(),'full');load({state:st,segs:[{label:HINT[t]||t,alg:t}],title:'Move '+t,sub:HINT[t]||'',auto:true});toPlayer();}
+function toPlayer(){if(innerWidth<900){const p=$('#player');if(p.scrollIntoView)p.scrollIntoView({behavior:reduced?'auto':'smooth',block:'start'});}}
+$('#pTabs').addEventListener('click',e=>{const b=e.target.closest('[data-how]');if(b)openCase(+b.dataset.case,b.dataset.how);});
+
+// ---------- views ----------
+const algHtml=a=>{const t=parse(a).map(m=>m.t);return chunk(t,CHIP_BLOCKS).map(c=>{const s=esc(t.slice(c.from,c.from+c.len).join(' '));return c.b?`<span class="k b-${c.b.k}">${s}</span>`:s;}).join(' ');};
+function card(n){const C=CASES[n];const st=caseState(C.alg);
+ return `<button class="card" data-case="${n}"><span class="cn">${n}</span>${diag(st)}<span class="ct">${esc(C.name||C.g.name)}</span><code>${algHtml(C.alg)}</code><span class="cp">2-look: ${esc(pathLine(ROUTES.two.f(st)))}</span></button>`;}
+function lookCard(e,look1){const st=caseState(e.alg);
+ return `<button class="card" data-look="${e.k}">${diag(st,look1?'edges':'')}<span class="ct">${esc(e.name)}</span><code>${algHtml(e.alg)}</code><span class="cp">${esc(look1?LOOK1_TIP[e.k]:LOOK2_TIP[e.k])}</span></button>`;}
+$('#look1').innerHTML=EDGE_ALGS.map(e=>lookCard(e,true)).join('');
+$('#look2').innerHTML=CORNER_ALGS.map(e=>lookCard(e,false)).join('');
+const EDGE_RULE={dot:'Any angle. Do Alg A. You get an L.',l:'Hold the two yellow edges at the back and left. Do Alg A. You get a line.',line:'Hold the line left to right. Do Alg A. Cross done.'};
+$('#minEdges').innerHTML=EDGE_ALGS.slice().reverse().map(e=>{const st=caseState(e.alg);const p=fruEdges(st);
+ return `<button class="card" data-erule="${e.k}">${diag(st,'edges')}<span class="ct">${esc(e.name)}: ${p.length}× Alg A</span><span class="cp">${esc(EDGE_RULE[e.k])}</span></button>`;}).join('');
+// tradeoff table: measured offline on all 57 cases from all 4 angles, weighted by how often each case comes up
+const LADDER=[['57 algorithms','Full OLL',1,10.6],['10 algorithms','2-look OLL',2,15.1],['4 algorithms','Line, L, Sune, Antisune',3,15.5],['3 algorithms','Sune, L alg, L back',3,16.8],['2 algorithms','Alg A, Sune',4,19.6]];
+$('#ladder').innerHTML=`<div class="lr lh"><span>Learn</span><span>Moves per solve</span><span>Max runs</span></div>`+LADDER.map(([a,b,r,m])=>`<div class="lr"><div class="ll"><b>${a}</b><span>${b}</span></div><div class="lb"><i style="width:${Math.round(m/20*78)}%"></i><em style="left:calc(${Math.round(m/20*78)}% + 6px)">${m}</em></div><div class="lx"><b>${r}</b></div></div>`).join('');
+const setCode=k=>SETS[k].algs.map(a=>`<div class="setrow"><b>${esc(a.name)}</b> <code>${algHtml(a.alg)}</code></div>`).join('');
+$('#set4').innerHTML=setCode('four');$('#set3').innerHTML=setCode('three');$('#set2').innerHTML=setCode('two');
+// example cases, filled after first paint so the page opens fast
+const EX=[27,21,23,1,44,51,33,57];
+const exCard=n=>{const st=caseState(CASES[n].alg);const r=[['four','4 algs'],['three','3 algs'],['min','2 algs']].map(([k,t])=>{const p=ROUTES[k].f(st);return `<span class="cp"><b>${t}:</b> ${esc(pathLine(p))}</span>`;}).join('');
+ return `<button class="card" data-case="${n}" data-how="four"><span class="cn">${n}</span>${diag(st)}<span class="ct">${esc(CASES[n].name||CASES[n].g.name)}</span>${r}</button>`;};
+{let k=0;const step=()=>{if(k>=EX.length)return;$('#exCases').insertAdjacentHTML('beforeend',exCard(EX[k++]));setTimeout(step,0);};setTimeout(step,0);}
+// building blocks
+$('#blocks').innerHTML=BLOCKS.map(b=>`<button class="card" data-block="${b.k}"><span class="ct">${esc(b.name)}</span><code><span class="k b-${b.k}">${esc(b.t.join(' '))}</span></code><span class="cp">${esc(b.note)}</span></button>`).join('');
+{const rows=[];for(const n in CASES){const t=parse(CASES[n].alg).map(m=>m.t);const ch=chunk(t,BLOCKS);const inb=ch.filter(c=>c.b).reduce((s,c)=>s+c.len,0);
+  if(inb/t.length>=0.6)rows.push({n:+n,cov:inb/t.length,f:ch.map(c=>c.b?`<span class="k b-${c.b.k}">${esc(c.b.name)}</span>`:esc(t[c.from])).join(' + ')});}
+ rows.sort((a,b)=>b.cov-a.cov||a.n-b.n);
+ $('#built').innerHTML=rows.map(r=>`<button class="brow" data-case="${r.n}"><span class="cn2">OLL ${r.n}</span><span class="bf">${r.f}</span></button>`).join('');
+ $('#builtCount').textContent=rows.length;}
+$('#lib').innerHTML=GROUPS.map(g=>`<section class="grp" id="g-${g.k}"><h3>${esc(g.name)} <span class="muted">${g.ids.length}</span></h3><p class="tip">${esc(g.tip)}</p><div class="grid">${g.ids.map(card).join('')}</div></section>`).join('');
+$('#grpNav').innerHTML=GROUPS.map(g=>`<a href="#g-${g.k}" data-scroll="g-${g.k}">${esc(g.name)}</a>`).join('');
+const MV=["R","R'","R2","L","L'","U","U'","U2","D","D'","F","F'","B","r","r'","l","l'","f","f'","d","M","M'","x","y","y'"];
+$('#moves').innerHTML=MV.map(t=>`<button class="mvb" data-mv="${esc(t)}"><b>${esc(t)}</b><span>${esc(HINT[t]||'')}</span></button>`).join('');
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-case],[data-look],[data-mv],[data-scroll],[data-erule],[data-block]');if(!b||b.closest('#pTabs')||b.closest('#prBox'))return;
+ if(b.dataset.scroll){e.preventDefault();const t=document.getElementById(b.dataset.scroll);if(t&&t.scrollIntoView)t.scrollIntoView({behavior:reduced?'auto':'smooth'});return;}
+ if(b.dataset.case)openCase(+b.dataset.case,b.dataset.how);else if(b.dataset.look)openLook(b.dataset.look);else if(b.dataset.mv)openMove(b.dataset.mv);
+ else if(b.dataset.erule)openEdgeRule(b.dataset.erule);else if(b.dataset.block)openBlock(b.dataset.block);});
+
+// ---------- practice ----------
+const PR={pool:store.get('pool','all'),score:store.get('score',{r:0,t:0}),st:null,step:0,next:0,n:0,path:null,msg:'',ok:null};
+const POOLS={all:Object.keys(CASES).map(Number),ocll:[21,22,23,24,25,26,27],dot:[1,2,3,4,17,18,19,20]};
+function prState(step){const s=clone(PR.st);if(step>=2&&!PR.path[0].skip)apply(s,PR.path[0].seq);if(step>=3&&!PR.path[1].skip)apply(s,PR.path[1].seq);return s;}
+function showPr(){const s=PR.step||PR.next;load({state:prState(s),segs:[],title:'Mystery case',sub:s===1?'Look at the yellow on top and pick your first algorithm.':s===2?'Cross done. Now pick the corner algorithm.':'Solved.'});}
+function newCase(){const ids=POOLS[PR.pool]||POOLS.all;let n;do{n=ids[Math.floor(Math.random()*ids.length)];}while(ids.length>1&&n===PR.n);PR.n=n;
+ PR.st=tag(caseState(CASES[n].alg,Math.floor(Math.random()*4)),'focus');PR.path=twoLook(PR.st);PR.next=0;PR.ok=null;PR.msg='';
+ if(PR.path[0].skip){PR.step=2;PR.msg='The cross is already there, so Look 1 is skipped.';}else PR.step=1;
+ showPr();renderPr();toPlayer();}
+function renderPr(){const el=$('#prBox');$('#score').textContent=PR.score.t?`${PR.score.r} of ${PR.score.t} right`:'No answers yet';
+ document.querySelectorAll('[data-pool]').forEach(b=>b.classList.toggle('on',b.dataset.pool===PR.pool));
+ if(!PR.st){el.innerHTML='<p class="muted" style="margin:0">Press New case to start.</p>';return;}
+ let h='';if(PR.msg)h+=`<p class="fb ${PR.ok===false?'bad':'good'}">${esc(PR.msg)}</p>`;
+ if(PR.step===1||PR.step===2){const opts=PR.step===1?EDGE_ALGS:CORNER_ALGS;
+  h+=`<p class="q">${PR.step===1?'Look 1: which edge algorithm makes the cross?':'Look 2: which corner algorithm finishes the top?'}</p><div class="opts">${opts.map(e=>`<button class="opt" data-ans="${e.k}">${esc(e.name)}</button>`).join('')}</div>`;}
+ else if(PR.step===0)h+='<p class="q">Watch the moves on the cube, then copy them on your own cube.</p><div class="opts"><button class="opt" data-skip="1">Skip ahead</button></div>';
+ else h+=`<p class="q">Solved. This was OLL ${PR.n}${CASES[PR.n].name?' ('+esc(CASES[PR.n].name)+')':''}. One-algorithm version: <code>${esc(algFrom(CASES[PR.n].alg))}</code></p><div class="opts"><button class="opt pri" data-next="1">Next case</button><button class="opt" data-watch="${PR.n}">Watch full OLL</button></div>`;
+ el.innerHTML=h;}
+function advance(to){PR.next=0;if(to===2&&PR.path[1].skip){PR.step=3;PR.msg+=' The corners were already done too.';}else PR.step=to;renderPr();}
+$('#prBox').addEventListener('click',e=>{
+ if(e.target.closest('[data-next]')){newCase();return;}
+ const w=e.target.closest('[data-watch]');if(w){openCase(+w.dataset.watch,'full');return;}
+ if(e.target.closest('[data-skip]')){if(PR.step===0&&PR.next){const to=PR.next;advance(to);showPr();}return;}
+ const b=e.target.closest('[data-ans]');if(!b||!(PR.step===1||PR.step===2))return;
+ const step=PR.step,p=PR.path[step-1];const ok=b.dataset.ans===p.e.k;
+ PR.score.t++;if(ok)PR.score.r++;store.set('score',PR.score);
+ PR.ok=ok;PR.msg=(ok?'Right: ':'Not quite. It was ')+p.e.name+(p.auf?` (turn the top ${p.auf} first)`:'')+'.';
+ PR.step=0;PR.next=step+1;renderPr();
+ const n=PR.n;
+ load({state:prState(step),segs:[{label:(step===1?'Look 1 · ':'Look 2 · ')+p.e.name+(p.auf?' (turn top '+p.auf+' first)':''),auf:p.auf,alg:p.e.alg}],title:'Mystery case',sub:'Watch, then copy it on your cube.',auto:true,
+  onEnd:()=>{if(PR.n===n&&PR.step===0&&PR.next===step+1)advance(step+1);}});});
+document.querySelectorAll('[data-pool]').forEach(b=>b.addEventListener('click',()=>{PR.pool=b.dataset.pool;store.set('pool',PR.pool);newCase();}));
+$('#newCase').addEventListener('click',newCase);
+$('#resetScore').addEventListener('click',()=>{PR.score={r:0,t:0};store.set('score',PR.score);renderPr();});
+
+// ================= PLL =================
+const PLL_GROUPS=[
+ {k:'edges',name:'Edges only',ids:['Ua','Ub','H','Z'],tip:'All 4 sides have matching corners (headlights or a bar). Only the edges move.'},
+ {k:'corners',name:'Corners only',ids:['Aa','Ab','E'],tip:'Every edge already matches its side. Only the corners move.'},
+ {k:'adj',name:'Swap two neighbour corners',ids:['T','F','Ja','Jb','Ra','Rb','Ga','Gb','Gc','Gd'],tip:'Exactly one side has matching corners: headlights, or a full bar.'},
+ {k:'diag',name:'Swap diagonal corners',ids:['Y','V','Na','Nb'],tip:'No side has matching corners, and some edges are out of place too.'}
+];
+const PLL_TIP={
+ Ua:'One solid bar. Headlights on the other 3 sides. 3 edges cycle.',Ub:'One solid bar. Headlights on the other 3 sides. 3 edges cycle the other way.',
+ H:'Headlights on all 4 sides. Each middle is the opposite side’s color.',Z:'Headlights on all 4 sides. Each middle is a neighbouring side’s color.',
+ Aa:'Edges all match. Headlights on just one side. 3 corners cycle.',Ab:'Edges all match. Headlights on just one side. 3 corners cycle the other way.',
+ E:'Edges all match. No headlights on any side.',
+ T:'Headlights on one side, and a 2-piece block reaching out from each end of them.',F:'One solid bar. No headlights or blocks anywhere else.',
+ Ja:'One solid bar, and a 2-piece block on each of the other 3 sides.',Jb:'One solid bar, and a 2-piece block on each of the other 3 sides (mirror of Ja).',
+ Ra:'Headlights, plus one 2-piece block that touches them.',Rb:'Headlights, plus one 2-piece block that touches them (mirror of Ra).',
+ Ga:'Headlights, plus one 2-piece block that does not touch them.',Gb:'Headlights, plus one 2-piece block that does not touch them.',
+ Gc:'Headlights, plus one 2-piece block that does not touch them.',Gd:'Headlights, plus one 2-piece block that does not touch them.',
+ Y:'No headlights. Two 2-piece blocks on neighbouring sides that don’t meet.',V:'No headlights. Two 2-piece blocks that meet at one corner.',
+ Na:'A 2-piece block on every side, all on the same end. Rare.',Nb:'A 2-piece block on every side, the other way round from Na. Rare.'};
+const PLL_PROB={Aa:18,Ab:18,E:36,F:18,Ga:18,Gb:18,Gc:18,Gd:18,H:72,Ja:18,Jb:18,Na:72,Nb:72,Ra:18,Rb:18,T:18,Ua:18,Ub:18,V:18,Y:18,Z:36};
+const PCASES={};for(const g of PLL_GROUPS)for(const k of g.ids)PCASES[k]={k,g,alg:PLL_ALGS[k]};
+const PLL_KEYS=Object.keys(PCASES);
+// show each case from the angle where the fewest pieces are out of place (Z perm's algorithm ends a quarter turn off)
+const misplaced=s=>s.filter(t=>t.p[1]===1&&t.p.join(',')!==t.pc).length;
+const PBASE={};
+function pBase(k){if(PBASE[k])return PBASE[k];let best=null;
+ for(const u of ['','U','U2',"U'"]){const s=solved();if(u)apply(s,parse(u));apply(s,invSeq(parse(PLL_ALGS[k])));if(!best||misplaced(s)<misplaced(best))best=s;}
+ return PBASE[k]=best;}
+const pState=(k,aufK)=>{const s=clone(pBase(k));if(aufK)apply(s,parse(['','U','U2',"U'"][aufK]));return tag(s,'full');};
+const SIDE_NAME={F:'Front',R:'Right',B:'Back',L:'Left'};
+function sideFeat(cols){const [l,m,r]=cols;return l===m&&m===r?'bar':l===r?'headlights':l===m?'block on the left':m===r?'block on the right':'';}
+function sideRead(s){const o=sideCols(s);return ['L','F','R','B'].map(f=>{const t=sideFeat(o[f]);return t?SIDE_NAME[f]+': '+t:null;}).filter(Boolean).join(' · ')||'No headlights, bars or blocks';}
+// where each top piece goes when the algorithm is done (case states built from the algorithm end exactly solved)
+function pllArrows(s){const cubies={};for(const t of s)if(t.p[1]===1&&(t.p[0]||t.p[2]))cubies[t.p.join(',')]=t.pc;
+ const moves=[];for(const k in cubies){const home=cubies[k];if(home!==k)moves.push([k.split(',').map(Number),home.split(',').map(Number)]);}return moves;}
+function cycleDir(moves,corner){const m=moves.filter(([a])=>(Math.abs(a[0])+Math.abs(a[2])===2)===corner);if(m.length!==3)return '';
+ const [a,b]=[m[0][0],m[0][1]];const c3=m.find(([x])=>x.join()===b.join())[1];const cr=(b[0]-a[0])*(c3[2]-a[2])-(b[2]-a[2])*(c3[0]-a[0]);return cr>0?'clockwise':'counter-clockwise';}
+function pllDiag(s,arrows,cls){const T=9,G=3,A=T+G,cell=(100-2*A)/3;const o=sideCols(s);let r='';
+ for(let i=0;i<9;i++){const x=A+(i%3)*cell,y=A+Math.floor(i/3)*cell;r+=`<rect x="${x+1.2}" y="${y+1.2}" width="${cell-2.4}" height="${cell-2.4}" rx="3" fill="#ffd500"/>`;}
+ const strip=(cols,fn)=>cols.forEach((c,i)=>{const [x,y,w,h]=fn(i);r+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${COLORS[c]}"/>`;});
+ strip(o.B.slice().reverse(),i=>[A+i*cell+1.2,1,cell-2.4,T-1]);strip(o.F,i=>[A+i*cell+1.2,100-T,cell-2.4,T-1]);
+ strip(o.L,i=>[1,A+i*cell+1.2,T-1,cell-2.4]);strip(o.R.slice().reverse(),i=>[100-T,A+i*cell+1.2,T-1,cell-2.4]);
+ if(arrows){const mv=pllArrows(s);const ctr=p=>[A+(p[0]+1)*cell+cell/2,A+(p[2]+1)*cell+cell/2];const done=new Set();
+  const head=(x,y,ux,uy)=>`<path d="M${x} ${y}L${x-ux*6-uy*3.6} ${y-uy*6+ux*3.6}L${x-ux*6+uy*3.6} ${y-uy*6-ux*3.6}Z" fill="#14161b"/>`;
+  for(const [a,b] of mv){const ka=a.join(),kb=b.join();if(done.has(kb+'>'+ka))continue;done.add(ka+'>'+kb);
+   const two=mv.some(([x,y])=>x.join()===kb&&y.join()===ka);let [x1,y1]=ctr(a),[x2,y2]=ctr(b);const d=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/d,uy=(y2-y1)/d;
+   x1+=ux*5;y1+=uy*5;x2-=ux*5;y2-=uy*5;
+   r+=`<line x1="${x1}" y1="${y1}" x2="${x2-ux*4}" y2="${y2-uy*4}" stroke="#14161b" stroke-width="2.4" stroke-linecap="round"/>`+head(x2,y2,ux,uy)+(two?head(x1,y1,-ux,-uy):'');}}
+ return `<svg class="${cls||'dg'}" viewBox="0 0 100 100" aria-hidden="true"><rect x="${A-1}" y="${A-1}" width="${100-2*A+2}" height="${100-2*A+2}" rx="5" fill="var(--dbg)"/>${r}</svg>`;}
+function pllTip(k){const t=PLL_TIP[k]||'';if(!/cycle/.test(t))return t;const d=cycleDir(pllArrows(pState(k)),k[0]==='A');return d?t+' In the picture they go '+d+'.':t;}
+const PROUTES={
+ full:{t:'Full PLL',f:(s,k)=>pllRoute(s,[{name:k+' perm',alg:PLL_ALGS[k]}],1)},
+ two:{t:'2-look',f:s=>twoLookPLL(s)},
+ four:{t:'4 algs',f:s=>pllRoute(s,PLL_SETS.four.algs,PLL_SETS.four.runs)},
+ three:{t:'3 algs',f:s=>pllRoute(s,PLL_SETS.three.algs,PLL_SETS.three.runs)},
+ min:{t:'2 algs',f:s=>pllRoute(s,PLL_SETS.two.algs,PLL_SETS.two.runs)}
+};
+const PCACHE={};
+function pRoute(how,k,aufK){const ck=how+'|'+k+'|'+(aufK||0);return PCACHE[ck]||(PCACHE[ck]=PROUTES[how].f(pState(k,aufK),k));}
+const pSegs=p=>{let r=0;return p.map(x=>{if(x.final)return {label:'Last turn: line up the top',auf:x.auf,alg:''};r++;
+ return {label:(x.step?(x.step===1?'Look 1 · corners · ':'Look 2 · edges · '):'Run '+r+' · ')+x.name+(x.auf?' (turn top '+x.auf+' first)':''),auf:x.auf,alg:x.alg};});};
+const pMoves=p=>p.reduce((t,x)=>t+mvLen(parse(x.alg||''))+(x.auf?1:0),0);
+const pLine=p=>{const r=p.filter(x=>!x.final);return r.length?r.map(x=>(x.auf?x.auf+' ':'')+x.name.replace(' perm','')).join(' → '):'already solved';};
+const PLL_GOAL={goal:isSolved,doneMsg:'Cube solved.',mini:'pll'};
+function openPll(k,how){how=PROUTES[how]?how:'full';const C=PCASES[k];const st=pState(k);
+ const tabs=Object.entries(PROUTES).map(([h,r])=>`<button class="tab${how===h?' on':''}" data-pcase="${k}" data-phow="${h}">${r.t}</button>`).join('');
+ const p=pRoute(how,k);const runs=p.filter(x=>!x.final).length;
+ load({...PLL_GOAL,state:st,segs:pSegs(p),title:k+' perm',sub:PROUTES[how].t+': '+pLine(p)+' · '+runs+' run'+(runs>1?'s':'')+', '+pMoves(p)+' moves · '+sideRead(st),tabs});toPlayer();}
+function openPllAlg(k,label,sub){const st=pState(k);load({...PLL_GOAL,state:st,segs:[{label,alg:PLL_ALGS[k]}],title:k+' perm',sub:sub||'',tabs:''});toPlayer();}
+$('#pTabs').addEventListener('click',e=>{const b=e.target.closest('[data-phow]');if(b)openPll(b.dataset.pcase,b.dataset.phow);});
+const pCard=(k,how)=>{const C=PCASES[k];const st=pState(k);
+ return `<button class="card" data-pll="${k}"${how?` data-phow="${how}"`:''}><span class="cn">1/${PLL_PROB[k]}</span>${pllDiag(st,true)}<span class="ct">${esc(k)} perm</span><code>${algHtml(C.alg)}</code><span class="cp">${esc(pllTip(k))}</span></button>`;};
+// learn page
+const PL_STEP1={T:'Headlights on one side: hold them on the left, then T perm.',Y:'No headlights anywhere: Y perm from any angle.'};
+const PL_STEP2={Ua:'Solid bar at the back. The 3 front edges cycle.',Ub:'Solid bar at the back. The 3 front edges cycle the other way.',H:'No bar. Swap opposite edges. Any angle.',Z:'No bar. Swap neighbouring edges.'};
+const stepCard=(e,txt)=>{const st=pState(e.k);return `<button class="card" data-pstep="${e.k}">${pllDiag(st,true)}<span class="ct">${esc(e.name)}</span><code>${algHtml(e.alg)}</code><span class="cp">${esc(txt)}</span></button>`;};
+$('#plook1').innerHTML=PLL_CORNERS.map(e=>stepCard(e,PL_STEP1[e.k])).join('');
+$('#plook2').innerHTML=PLL_EDGES.map(e=>stepCard(e,PL_STEP2[e.k])).join('');
+// fewer page
+const PLADDER=[['21 algorithms','Full PLL',1,14.3],['6 algorithms','2-look PLL (T, Y, Ua, Ub, H, Z)',2,20.7],['4 algorithms','New: Aa, Ja, Jb, Ua',2,17.2],['3 algorithms','New: Aa, Ja, Ua',3,17.6],['2 algorithms','New: Aa, Ua',4,20.6]];
+$('#pladder').innerHTML=`<div class="lr lh"><span>Learn</span><span>Moves per solve</span><span>Max runs</span></div>`+PLADDER.map(([a,b,r,m])=>`<div class="lr"><div class="ll"><b>${a}</b><span>${b}</span></div><div class="lb"><i style="width:${Math.round(m/22*78)}%"></i><em style="left:calc(${Math.round(m/22*78)}% + 6px)">${m}</em></div><div class="lx"><b>${r}</b></div></div>`).join('');
+const pSetCode=k=>PLL_SETS[k].algs.map(a=>`<div class="setrow"><b>${esc(a.name.replace(' perm',''))}</b> <code>${algHtml(a.alg)}</code></div>`).join('');
+$('#pset4').innerHTML=pSetCode('four');$('#pset3').innerHTML=pSetCode('three');$('#pset2').innerHTML=pSetCode('two');
+const PEX=['T','Y','Ga','H','E','Na','V','F'];
+const pexCard=k=>{const st=pState(k);const r=[['four','4 algs'],['three','3 algs'],['min','2 algs']].map(([h,t])=>`<span class="cp"><b>${t}:</b> ${esc(pLine(pRoute(h,k)))}</span>`).join('');
+ return `<button class="card" data-pll="${k}" data-phow="four">${pllDiag(st,true)}<span class="ct">${esc(k)} perm</span>${r}</button>`;};
+{let i=0;const step=()=>{if(i>=PEX.length)return;$('#pexCases').insertAdjacentHTML('beforeend',pexCard(PEX[i++]));setTimeout(step,0);};setTimeout(step,0);}
+// all cases
+$('#plib').innerHTML=PLL_GROUPS.map(g=>`<section class="grp" id="pg-${g.k}"><h3>${esc(g.name)} <span class="muted">${g.ids.length}</span></h3><p class="tip">${esc(g.tip)}</p><div class="grid">${g.ids.map(k=>pCard(k)).join('')}</div></section>`).join('');
+$('#pgrpNav').innerHTML=PLL_GROUPS.map(g=>`<a href="#pg-${g.k}" data-scroll="pg-${g.k}">${esc(g.name)}</a>`).join('');
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pll],[data-pstep]');if(!b||b.closest('#pTabs')||b.closest('#pqBox'))return;
+ if(b.dataset.pll)openPll(b.dataset.pll,b.dataset.phow);
+ else{const k=b.dataset.pstep;const one=PLL_CORNERS.some(x=>x.k===k);openPllAlg(k,(one?'Look 1 · corners · ':'Look 2 · edges · ')+k+' perm',one?PL_STEP1[k]:PL_STEP2[k]);}});
+
+// practice: name the PLL
+const PQ={pool:store.get('ppool','all'),score:store.get('pscore',{r:0,t:0}),k:null,auf:0,st:null,state:'idle',msg:'',ok:null,opts:[]};
+const PQPOOLS={all:PLL_KEYS,two:['T','Y','Ua','Ub','H','Z'],easy:['Ua','Ub','H','Z','Aa','Ab','E','T','Y']};
+function pqShow(){if(!PQ.st)return;load({...PLL_GOAL,state:clone(PQ.st),segs:[],title:'Mystery PLL',sub:'Read the side colors. Turn the cube to look at the back.'});}
+function pqNew(){const ids=PQPOOLS[PQ.pool]||PLL_KEYS;let k;do{k=ids[Math.floor(Math.random()*ids.length)];}while(ids.length>1&&k===PQ.k);
+ PQ.k=k;PQ.auf=Math.floor(Math.random()*4);PQ.st=pState(k,PQ.auf);PQ.state='ask';PQ.msg='';PQ.ok=null;
+ const g=PCASES[k].g.ids.filter(x=>x!==k).sort(()=>Math.random()-.5);const rest=PLL_KEYS.filter(x=>x!==k&&!g.includes(x)).sort(()=>Math.random()-.5);
+ PQ.opts=[k,...[...g,...rest].slice(0,3)].sort(()=>Math.random()-.5);pqShow();pqRender();toPlayer();}
+function pqRender(){const el=$('#pqBox');$('#pscore').textContent=PQ.score.t?`${PQ.score.r} of ${PQ.score.t} right`:'No answers yet';
+ document.querySelectorAll('[data-ppool]').forEach(b=>b.classList.toggle('on',b.dataset.ppool===PQ.pool));
+ if(!PQ.st){el.innerHTML='<p class="muted" style="margin:0">Press New case to start.</p>';return;}
+ let h='';if(PQ.msg)h+=`<p class="fb ${PQ.ok===false?'bad':'good'}">${esc(PQ.msg)}</p>`;
+ if(PQ.state==='ask')h+=`<p class="q">Which PLL is on the cube?</p><div class="opts">${PQ.opts.map(k=>`<button class="opt" data-pans="${k}">${esc(k)} perm</button>`).join('')}</div>`;
+ else h+=`<p class="q">${esc(PLL_TIP[PQ.k]||'')}</p><div class="opts"><button class="opt pri" data-pnext="1">Next case</button><button class="opt" data-pwatch="four">Watch with 4 algs</button><button class="opt" data-pwatch="two">Watch 2-look</button></div>`;
+ el.innerHTML=h;}
+function pqPlay(how){const p=pRoute(how,PQ.k,PQ.auf);load({...PLL_GOAL,state:clone(PQ.st),segs:pSegs(p),title:PQ.k+' perm',sub:PROUTES[how].t+': '+pLine(p),auto:true});toPlayer();}
+$('#pqBox').addEventListener('click',e=>{
+ if(e.target.closest('[data-pnext]')){pqNew();return;}
+ const w=e.target.closest('[data-pwatch]');if(w){pqPlay(w.dataset.pwatch);return;}
+ const b=e.target.closest('[data-pans]');if(!b||PQ.state!=='ask')return;const ok=b.dataset.pans===PQ.k;
+ PQ.score.t++;if(ok)PQ.score.r++;store.set('pscore',PQ.score);PQ.ok=ok;PQ.msg=(ok?'Right: ':'Not quite. It was ')+PQ.k+' perm.';PQ.state='done';pqRender();pqPlay('full');});
+document.querySelectorAll('[data-ppool]').forEach(b=>b.addEventListener('click',()=>{PQ.pool=b.dataset.ppool;store.set('ppool',PQ.pool);pqNew();}));
+$('#pnewCase').addEventListener('click',pqNew);
+$('#presetScore').addEventListener('click',()=>{PQ.score={r:0,t:0};store.set('pscore',PQ.score);pqRender();});
+pqRender();
+
+// ================= FULL SOLVE =================
+const FS={sc:store.get('fs.sc',''),oll:store.get('fs.oll','full'),pll:store.get('fs.pll','full'),watch:store.get('fs.watch',true),hl:store.get('fs.hl',true),plan:null,segs:null,loaded:false};
+const FS_OLL=[['full','All 57'],['two','2-look'],['four','4 algs'],['three','3 algs'],['min','2 algs']];
+const FS_PLL=[['full','All 21'],['two','2-look'],['four','4 algs'],['three','3 algs'],['min','2 algs']];
+const STAGES=[['scramble','Scramble'],['cross','Cross'],['f2l','F2L'],['oll','OLL'],['pll','PLL']];
+const stageOf=g=>g.stage==='auf'?'pll':g.stage;
+const ROT_TXT={y:'turn the whole cube to the left (y)',"y'":'turn the whole cube to the right (y′)',y2:'turn the whole cube around (y2)'};
+const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
+const nMoves=g=>mvLen(parse(((g.auf||'')+' '+(g.alg||'')).trim()));
+const pairName=p=>COLN[p[0]]+'-'+COLN[p[1]];
+const homePc=cols=>{const w=[...cols].sort().join('');const by={};for(const t of solved())(by[t.pc]||(by[t.pc]=[])).push(t.c);for(const pc in by)if(by[pc].slice().sort().join('')===w)return pc;return null;};
+const CROSS_PC=['G','O','B','R'].map(c=>homePc(['W',c]));
+const pairPcs=p=>[homePc(['W',p[0],p[1]]),homePc([p[0],p[1]])];
+function topShape(s){const u=pattern(s).u;const e=[1,3,5,7].filter(i=>u[i]).length,c=[0,2,6,8].filter(i=>u[i]).length;
+ const sh=e===4?'a yellow cross':e===0?'a dot (no yellow edges)':(u[1]&&u[7])||(u[3]&&u[5])?'a yellow line':'a yellow L';
+ return 'The top shows '+sh+' and '+(c===4?'all 4':c)+' corner'+(c===1?'':'s')+' yellow.';}
+const ollLabel=n=>'OLL '+n+(NAMES[n]?' · '+NAMES[n]:'');
+const aufTxt=a=>a?' Turn the top '+a+' first.':'';
+// one segment of the player per stage step, with the pattern that was spotted
+function fsSegs(P){const segs=[];const keepVis=(extra,keep)=>new Set([...CROSS_PC,...keep.flatMap(pairPcs),...extra]);
+ const nCross=P.segs.filter(g=>g.stage==='cross').length;
+ const runLine=st=>P.segs.filter(g=>g.stage===st&&!g.skip).map(g=>(g.auf?g.auf+' ':'')+g.name.replace(' perm','')).join(', then ');
+ const ollRunLine=runLine('oll'),pllRunLine=runLine('pll');
+ for(const g of P.segs){let label='',title='',read='',mini='none',vis=null,yfocus=false;const n=nMoves(g);
+  if(g.stage==='scramble'){title='Scramble';label='Scramble · '+n+' moves';read='Hold the cube with yellow on top and green in front, then do these moves to mix it up.';}
+  else if(g.stage==='cross'){const r=g.read;title='Cross · edge '+g.idx+' of '+nCross+': '+r.name;label=title;
+   read='Spotted: the '+r.name+' edge is '+r.where+'. Goal: bottom layer under the '+r.home+' center, white facing down. '+(n?n+' move'+(n>1?'s':'')+'.':'It’s already there.');
+   vis=new Set([...g.keep,g.pc]);}
+  else if(g.stage==='f2l'){const pn=pairName(g.pair);title=g.free?'F2L · free a stuck piece':'F2L · pair '+g.idx+' of 4: '+pn;label=title;
+   read=(g.auf?cap(ROT_TXT[g.auf])+', so the '+pn+' slot is at the front-right. ':'The '+pn+' slot is already at the front-right. ')+(g.free?g.read:'Spotted: '+g.read[0].toLowerCase()+g.read.slice(1))+' '+n+' move'+(n===1?'':'s')+'.';
+   vis=keepVis(pairPcs(g.pair),g.keep);}
+  else if(g.stage==='oll'){mini='oll';yfocus=true;
+   if(g.skip){title='OLL skip';label=title;read='The top is already all yellow, so OLL is skipped.';}
+   else{const oc=g.ocase?' This is '+ollLabel(g.ocase.n)+'.':'';
+    if(P.oll==='full'){const C=CASES[g.oll];title=ollLabel(g.oll);read='Spotted: '+C.g.tip[0].toLowerCase()+C.g.tip.slice(1).replace(/\.$/,'')+' (group: '+C.g.name+').'+aufTxt(g.auf);}
+    else if(P.oll==='two'){title='OLL look '+g.step+' · '+g.name;read='Spotted: '+(g.step===1?LOOK1_TIP[g.k]:LOOK2_TIP[g.k])+aufTxt(g.auf)+(g.idx===1?oc:'');}
+    else{title='OLL run '+g.idx+' of '+g.of+' · '+g.name;read='Spotted: '+topShape(g.before)[0].toLowerCase()+topShape(g.before).slice(1)+(g.idx===1?oc+' Your '+FS_OLL.find(x=>x[0]===P.oll)[1]+' do it as: '+ollRunLine+'.':'')+aufTxt(g.auf);}
+    label=title;read+=' '+n+' moves.';}}
+  else if(g.stage==='pll'){mini='pll';
+   if(g.skip){title='PLL skip';label=title;read='Every side already matches. Only the last turn is left.';}
+   else{const pk=g.pcase?g.pcase.k:null;const sides=' Sides: '+sideRead(g.before)+'.';
+    if(P.pll==='full'){title='PLL · '+g.name;read='Spotted: '+(pk?pk+' perm. '+(PLL_TIP[pk]||''):'')+sides+aufTxt(g.auf);}
+    else if(P.pll==='two'){title='PLL look '+g.step+' · '+g.name;read='Spotted: '+(g.step===1?PL_STEP1[g.k]:PL_STEP2[g.k])+aufTxt(g.auf)+(pk?' This is '+pk+' perm.':'');}
+    else{title='PLL run '+g.idx+' of '+g.of+' · '+g.name;read='Spotted: '+(pk?pk+' perm.':'the sides')+sides+(g.idx===1&&pk&&pllRunLine!==pk?' Your '+FS_PLL.find(x=>x[0]===P.pll)[1]+' do it as: '+pllRunLine+'.':'')+aufTxt(g.auf);}
+    label=title;read+=' '+n+' moves.';}}
+  else if(g.stage==='auf'){mini='pll';title='Last turn';label='Last turn: line up the top';read='Turn the top '+g.alg+' so every side matches its center.';}
+  segs.push({label,title,read,auf:g.auf||'',alg:g.alg||'',stage:stageOf(g),mini,vis,yfocus,before:g.before,src:g,n,
+   note:`<b>${esc(title)}</b> ${esc(read)}`});}
+ return segs;}
+function fsPlan(){const P=planSolve(FS.sc,{oll:FS.oll,pll:FS.pll},ALGS);FS.plan=P;FS.segs=fsSegs(P);return P;}
+const segStart=si=>{const i=PL.flat.findIndex(f=>f.seg>=si);return i<0?PL.flat.length:i;};
+function fsStats(){const t={};for(const g of FS.segs){if(g.stage==='scramble')continue;t[g.stage]=(t[g.stage]||0)+g.n;}return t;}
+function fsTabs(){const t=fsStats();return STAGES.map(([k,nm])=>{const n=k==='scramble'?FS.segs[0].n:t[k]||0;return `<button class="tab" data-fstage="${k}">${nm} <span class="tn">${n}</span></button>`;}).join('');}
+function fsLoad(at){const P=FS.plan;
+ load({state:clone(P.start),segs:FS.segs,title:'Full solve',sub:'Scramble, then cross, F2L, OLL and PLL. The player stops after each step.',tabs:fsTabs(),
+  goal:isSolved,doneMsg:'Cube solved.',mini:'none',hl:FS.hl,onRender:fsOnRender});
+ FS.loaded=true;
+ if(at!==undefined)jump(at);else if(!FS.watch)jump(segStart(1));
+ fsRender();}
+function fsNew(){FS.sc=scramble(20);store.set('fs.sc',FS.sc);fsPlan();fsLoad();toPlayer();}
+function fsShow(){if(!FS.sc){FS.sc=scramble(20);store.set('fs.sc',FS.sc);}if(!FS.plan)fsPlan();if(!FS.loaded)fsLoad();else if(PL.segs!==FS.segs)fsLoad(FS.lastI);fsRender();}
+function fsJumpSeg(si){if(PL.segs!==FS.segs)fsLoad();jump(segStart(si));}
+function fsCurSi(){const f=PL.flat[PL.i]||PL.flat[PL.flat.length-1];return f?f.seg:0;}
+let fsLastSi=-1;
+function fsOnRender(){if(PL.segs!==FS.segs)return;FS.lastI=PL.i;const si=fsCurSi();const st=FS.segs[si].stage;
+ document.querySelectorAll('#pTabs [data-fstage]').forEach(b=>b.classList.toggle('on',b.dataset.fstage===st));
+ if(si!==fsLastSi){fsLastSi=si;document.querySelectorAll('#fsList [data-fseg]').forEach(b=>b.classList.toggle('cur',+b.dataset.fseg===si));}}
+function fsRender(){$('#fsScr').innerHTML=FS.sc?FS.sc.split(' ').map(m=>`<span class="sm">${esc(m)}</span>`).join(''):'';
+ document.querySelectorAll('[data-foll]').forEach(b=>b.classList.toggle('on',b.dataset.foll===FS.oll));
+ document.querySelectorAll('[data-fpll]').forEach(b=>b.classList.toggle('on',b.dataset.fpll===FS.pll));
+ $('#fsWatch').checked=FS.watch;$('#fsHl').checked=FS.hl;
+ if(!FS.segs){$('#fsList').innerHTML='';return;}
+ const t=fsStats();const tot=Object.values(t).reduce((a,b)=>a+b,0);
+ $('#fsSum').innerHTML=[['cross','Cross'],['f2l','F2L'],['oll','OLL'],['pll','PLL']].map(([k,n])=>`<div><b>${t[k]||0}</b>${n}</div>`).join('')+`<div class="tot"><b>${tot}</b>Total moves</div>`;
+ let h='',last='';
+ FS.segs.forEach((g,si)=>{if(g.stage!==last){last=g.stage;h+=`<h3 class="fsh">${esc(STAGES.find(x=>x[0]===g.stage)[1])}</h3>`;}
+  const pic=g.mini==='oll'?diag(g.before,'',''):g.mini==='pll'?pllDiag(g.before,false):'';
+  const mv=((g.auf?g.auf+' ':'')+g.alg).trim();
+  h+=`<button class="srow" data-fseg="${si}">${pic?`<span class="sp">${pic}</span>`:''}<span class="sb"><span class="st">${esc(g.title)}</span><span class="sr">${esc(g.read)}</span>${mv?`<code>${esc(mv.split(' ').map(x=>x).join(' '))}</code>`:''}</span><span class="sn">${g.n}</span></button>`;});
+ $('#fsList').innerHTML=h;fsLastSi=-1;fsOnRender();}
+$('#pTabs').addEventListener('click',e=>{const b=e.target.closest('[data-fstage]');if(!b||PL.segs!==FS.segs)return;const si=FS.segs.findIndex(g=>g.stage===b.dataset.fstage&&(g.n||g.stage==='oll'||g.stage==='pll'));if(si>=0)jump(segStart(si));});
+$('#fsList').addEventListener('click',e=>{const b=e.target.closest('[data-fseg]');if(!b)return;fsJumpSeg(+b.dataset.fseg);toPlayer();});
+$('#fsNew').addEventListener('click',()=>{const b=$('#fsNew');b.textContent='Solving…';b.disabled=true;setTimeout(()=>{try{fsNew();}finally{b.textContent='New scramble';b.disabled=false;}},30);});
+// a new route keeps the scramble and goes back to the start of the step you were on
+function fsReplan(){const st=PL.segs===FS.segs?FS.segs[fsCurSi()].stage:null;fsPlan();
+ let si=st?FS.segs.findIndex(g=>g.stage===st):-1;if(st==='oll'||st==='pll')si=FS.segs.findIndex(g=>g.stage==='oll');fsLoad(si>=0?segStart(si):undefined);}
+document.querySelectorAll('[data-foll]').forEach(b=>b.addEventListener('click',()=>{FS.oll=b.dataset.foll;store.set('fs.oll',FS.oll);fsReplan();}));
+document.querySelectorAll('[data-fpll]').forEach(b=>b.addEventListener('click',()=>{FS.pll=b.dataset.fpll;store.set('fs.pll',FS.pll);fsReplan();}));
+$('#fsWatch').addEventListener('change',e=>{FS.watch=e.target.checked;store.set('fs.watch',FS.watch);});
+$('#fsHl').addEventListener('change',e=>{FS.hl=e.target.checked;store.set('fs.hl',FS.hl);PL.hl=FS.hl;dirty=true;});
+$('#fsCopy').addEventListener('click',async()=>{const b=$('#fsCopy');let ok=false;try{await navigator.clipboard.writeText(FS.sc);ok=true;}catch(e){}
+ if(!ok){const r=document.createRange();r.selectNodeContents($('#fsScr'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}
+ b.textContent=ok?'Copied':'Selected';setTimeout(()=>{b.textContent='Copy';},1500);});
+
+// ---------- nav / routing ----------
+const VIEWS_=['solve','learn','fewer','blocks','all','practice','pll','pllfewer','pllall','pllpractice','moves'];
+function route(){let v=location.hash.slice(1);if(v.startsWith('g-')||v.startsWith('pg-'))return;if(v==='sune')v='fewer';if(!VIEWS_.includes(v))v='learn';
+ VIEWS_.forEach(x=>{$('#v-'+x).hidden=x!==v;});document.querySelectorAll('#drawer a[href^="#"]').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));
+ $('#here').textContent=$('#drawer a[href="#'+v+'"]').textContent;closeDrawer();
+ if(v==='practice'){if(PR.st){if(PR.step===0&&PR.next)advance(PR.next);showPr();}renderPr();}
+ if(v==='solve')fsShow();
+ if(v==='pllpractice'){if(PQ.st&&PQ.state==='ask')pqShow();pqRender();}}
+function openDrawer(){document.body.classList.add('dr');$('#menu').setAttribute('aria-expanded','true');const a=$('#drawer a.on');if(a)a.focus();}
+function closeDrawer(){document.body.classList.remove('dr');$('#menu').setAttribute('aria-expanded','false');}
+$('#menu').addEventListener('click',()=>document.body.classList.contains('dr')?closeDrawer():openDrawer());
+$('#scrim').addEventListener('click',closeDrawer);
+addEventListener('hashchange',route);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&PL.playing){PL.playing=false;renderAlg();}});
+window.__T={FS,fsNew,fsShow,fsJumpSeg,curSeg,PQ,pqNew,openPll,openPllAlg,pRoute,PCASES,PROUTES,pllDiag,PL,PR,stateAt,openCase,openLook,openBlock,openEdgeRule,openMove,fwd,back,jump,play,newCase,CASES};
+
+openLook('sune');route();window.scrollTo(0,0);
+resize();loop();
+}
+
+</script>
+</body>
+</html>

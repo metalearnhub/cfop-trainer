@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFOP cube trainer</title>
+<meta name="claude:search" content="An interactive Rubik's cube trainer for the CFOP method on an animated 3D cube. A full-solve mode scrambles at random, shows the notation, then solves step by step (cross, F2L, OLL, PLL) and names the pattern it spotted at each step. All 57 OLL and 21 PLL cases come with top-down diagrams, 2-look routes, shorter computer-searched algorithm sets and practice quizzes. Works like a cube solver or speedcubing alg trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1013);--ink:light-dark(#121316,#f1f2f4);--muted:light-dark(#596070,#a2a8b4);--line:light-dark(#e2e5eb,#262a31);--card:light-dark(#f3f5f8,#17191e);--stage:#0b4fb3;--stage2:#06347a;--acc:#ffd500;--off:light-dark(#c7ccd5,#3b404a);--any:light-dark(#e6e9ee,#2a2e36);--dbg:#202329;--good:light-dark(#007a3d,#3ccf7e);--bad:light-dark(#c0122f,#ff6f85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+code{font:500 14px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.muted{color:var(--muted)}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;height:56px;padding:0 max(12px,env(safe-area-inset-left));background:var(--stage2);color:#fff}
+header h1{font:800 19px/1 Rubik,sans-serif;margin:0}
+#here{margin-left:auto;font-size:14px;opacity:.85}
+.ib{width:44px;height:44px;border:0;border-radius:10px;background:transparent;display:grid;place-items:center}
+.ib:hover{background:rgba(255,255,255,.12)}
+.ib svg{width:24px;height:24px}
+#drawer{position:fixed;z-index:40;top:0;bottom:0;left:0;width:min(300px,84vw);background:var(--bg);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .22s;padding:16px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+body.dr #drawer{transform:none}
+#scrim{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:none}
+body.dr #scrim{display:block}
+#drawer .dh{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 12px 2px}
+#drawer .dt{font:800 22px/1.1 Rubik;margin:6px 4px 14px}
+#drawer a{display:flex;align-items:center;min-height:48px;padding:0 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:500}
+#drawer a.on{background:var(--acc);color:#111}
+#drawer a:hover:not(.on){background:var(--card)}
+#drawer .set{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px;font-size:15px}
+.tg{display:flex;align-items:center;gap:10px;min-height:44px}
+.tg input{width:22px;height:22px;accent-color:var(--stage)}
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}#player{position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto}}
+#player{background:linear-gradient(180deg,var(--stage),var(--stage2));color:#fff;padding:12px max(12px,env(safe-area-inset-left)) 16px;display:flex;flex-direction:column;gap:10px}
+.ph{display:flex;align-items:flex-start;gap:8px}
+.ph div{flex:1}
+#pTitle{font:700 20px/1.15 Rubik;margin:0}
+#pSub{margin:2px 0 0;font-size:14px;opacity:.85}
+#stage{position:relative}
+#cv{display:block;width:100%;height:min(46vh,420px);touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+#mini{position:absolute;right:4px;top:4px;width:64px;height:64px;pointer-events:none;opacity:.95}#mini svg{width:100%;height:100%}
+.vw{position:absolute;left:0;top:4px;display:flex;gap:6px}.vw button{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.15);color:#fff;font-size:13px}.vw button.on{background:#fff;color:var(--stage2);border-color:#fff;font-weight:700}
+@media(min-width:900px){#cv{height:min(52vh,520px)}}
+.rd{display:flex;align-items:baseline;gap:12px;min-height:48px}
+#nextMv{font:800 40px/1 Rubik;color:var(--acc);min-width:64px}
+#nextHint{font-size:15px;opacity:.95}
+#count{margin-left:auto;font-size:13px;opacity:.8;white-space:nowrap}
+.ctl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.ctl button{height:52px;border:0;border-radius:12px;background:rgba(255,255,255,.14);display:grid;place-items:center;color:#fff}
+.ctl button:hover:not(:disabled){background:rgba(255,255,255,.22)}
+.ctl button:disabled{opacity:.35;cursor:default}
+.ctl svg{width:24px;height:24px}
+.ctl #play{background:var(--acc);color:#111}
+.opts2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:14px}
+.opts2 .tg input{accent-color:var(--acc)}
+#speed{width:120px;accent-color:var(--acc);height:28px}
+#pTabs{display:flex;gap:6px;flex-wrap:wrap}
+#pTabs:empty{display:none}
+.tab{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-size:14px}
+.tab.on{background:#fff;color:var(--stage2);border-color:#fff;font-weight:700}
+#pAlg{display:grid;gap:8px;max-height:220px;overflow:auto}
+.seg{background:rgba(0,0,0,.18);border-radius:12px;padding:8px 10px}
+.segl{font-size:13px;opacity:.85;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.mv{min-width:44px;height:40px;padding:0 8px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;font:700 17px/1 Rubik}
+.mv.done{opacity:.45}
+.mv.cur{background:var(--acc);color:#111;opacity:1}
+.blk{display:inline-flex;flex-direction:column;gap:3px;padding:4px 5px 5px;border-radius:10px;background:rgba(255,213,0,.16);border:1px solid rgba(255,213,0,.45)}
+.blk .bl{font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--acc);padding-left:2px}
+.blk{max-width:100%}.blk .bm{display:flex;flex-wrap:wrap;gap:4px}
+.pmuted{margin:0;opacity:.8;font-size:14px}
+.mv.auf{outline:1.5px dashed rgba(255,255,255,.6);outline-offset:-3px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.content{padding:20px max(16px,env(safe-area-inset-left)) 48px;max-width:760px;width:100%}
+.content h2{font:800 clamp(28px,6vw,40px)/1.05 Rubik;margin:4px 0 10px}
+.content h3{font:700 20px/1.2 Rubik;margin:26px 0 4px}
+.lead{font-size:17px;margin:0 0 14px}
+.route{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;margin:14px 0 6px;text-align:center;font-size:13px}
+.route div{background:var(--card);border-radius:12px;padding:10px 6px}
+.route b{display:block;font-size:15px}
+.route i{font-style:normal;color:var(--muted)}
+.tip{margin:0 0 10px;color:var(--muted);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.card:hover{border-color:var(--stage)}
+.card .dg{width:100%;max-width:120px;align-self:center}
+.cn{position:absolute;top:8px;left:10px;font:800 15px/1 Rubik;color:var(--muted)}
+.ct{font-weight:700;font-size:15px}
+.card code{font-size:13px}
+.cp{font-size:13px;color:var(--muted)}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;margin:8px 0}
+.scroll a{flex:none;padding:8px 12px;border-radius:18px;background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;border:1px solid var(--line)}
+.box{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+.box p{margin:0 0 8px}
+.pools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.opt{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:500}
+.opt.on,.opt.pri{background:var(--stage);color:#fff;border-color:var(--stage)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.q{font-weight:500}
+.fb{font-weight:700}.fb.good{color:var(--good)}.fb.bad{color:var(--bad)}
+.sc{display:flex;align-items:center;gap:12px;font-size:15px}
+.mvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.mvb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:64px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.mvb b{font:800 22px/1 Rubik}
+.mvb span{font-size:13px;color:var(--muted)}
+.k{border-radius:5px;padding:0 3px;font-weight:700}
+.b-sexy{background:light-dark(#dbe8ff,#1d3157)}.b-sledge{background:light-dark(#ffe1cc,#4a2b16)}.b-sune{background:light-dark(#fff1a6,#4a4110)}.b-anti{background:light-dark(#d8f5e2,#163d26)}.b-lsexy{background:light-dark(#efdcff,#36224d)}.b-line,.b-lalg{background:light-dark(#ffd6de,#4d1c27)}
+.lr{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4.5em;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ll b{display:block;font-size:15px}.ll span{font-size:13px;color:var(--muted)}
+.lb{height:12px;border-radius:6px;background:var(--card);overflow:hidden}.lb i{display:block;height:100%;background:var(--stage);border-radius:6px}
+.lx{font-size:13px;color:var(--muted);white-space:nowrap;text-align:center}
+.lr.lh{font-size:12px;color:var(--muted);padding:2px 0;border-bottom:0}.lr.lh span:last-child{text-align:center}
+.lb{position:relative}.lb em{position:absolute;top:0;font:700 13px/18px Rubik;font-style:normal;color:var(--ink)}
+.lb{height:18px;border-radius:6px;background:none;overflow:visible}.lb i{background:var(--stage)}
+.setrow{padding:4px 0}.setrow b{display:inline-block;min-width:5.5em}.lx b{color:var(--ink);font-size:16px}
+.brow{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:6px 0}
+.brow:hover{border-color:var(--stage)}
+.cn2{font-weight:800;font-size:14px;color:var(--muted);white-space:nowrap}.bf{font-size:14px;line-height:1.9}
+.pill{display:inline-block;background:var(--acc);color:#111;font-weight:800;border-radius:8px;padding:0 6px}
+ol.steps{padding-left:22px}ol.steps li{margin:4px 0}
+@media(prefers-reduced-motion:reduce){#drawer{transition:none}}
+#pNote{background:rgba(0,0,0,.2);border-left:4px solid var(--acc);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.45}
+#pNote b{display:block;font-size:15px;margin-bottom:2px;color:var(--acc)}
+.tab .tn{opacity:.7;font-size:12px;margin-left:2px}
+.fsTop{display:flex;gap:8px;flex-wrap:wrap}
+.scr{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.scr .sm{min-width:40px;padding:6px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font:700 17px/1 Rubik;text-align:center}
+.rsel{margin:8px 0}.rsel .rl{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.rsel .pools{margin:6px 0}
+.rsel .opt{min-height:42px;padding:0 12px;font-size:15px}
+.fsSum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0 8px}
+.fsSum div{background:var(--card);border-radius:12px;padding:8px 4px;text-align:center;font-size:12px;color:var(--muted)}
+.fsSum b{display:block;font:800 20px/1.1 Rubik;color:var(--ink)}.fsSum .tot{background:var(--stage);color:#dfe8ff}.fsSum .tot b{color:#fff}
+.fsh{font:700 16px/1.2 Rubik;margin:18px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.srow{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 8px}
+.srow.cur{border-color:var(--stage);box-shadow:0 0 0 2px var(--stage) inset}
+.srow .sp svg{width:58px;height:58px;display:block}
+.srow .sb{flex:1;display:flex;flex-direction:column;gap:3px}
+.srow .st{font-weight:700;font-size:15px}.srow .sr{font-size:14px;color:var(--muted)}.srow code{font-size:13px}
+.srow .sn{font:800 18px/1 Rubik;color:var(--muted);min-width:24px;text-align:right}
+</style>
+</head>
+<body>
+<header>
+<button class="ib" id="menu" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+<h1>Cube trainer</h1><span id="here"></span>
+</header>
+<div id="scrim"></div>
+<nav id="drawer" aria-label="Sections">
+<div class="dt">Cube trainer</div>
+<div class="dh">Full solve</div>
+<a href="#solve">Scramble and solve</a>
+<div class="dh">OLL: make the top yellow</div>
+<a href="#learn">Learn 2-look OLL</a>
+<a href="#fewer">Fewer OLL algorithms</a>
+<a href="#blocks">Building blocks</a>
+<a href="#all">All 57 OLL cases</a>
+<a href="#practice">OLL practice</a>
+<div class="dh">PLL: finish the cube</div>
+<a href="#pll">Learn 2-look PLL</a>
+<a href="#pllfewer">Fewer PLL algorithms</a>
+<a href="#pllall">All 21 PLL cases</a>
+<a href="#pllpractice">PLL practice</a>
+<div class="dh">Help</div>
+<a href="#moves">How to read moves</a>
+<div class="set">
+<label class="tg"><input type="checkbox" id="focus"> Grey out non-yellow on top</label>
+<p class="muted" style="margin:0;font-size:14px">Drag the cube sideways to turn it. The small square shows the top from above. Arrow keys step through moves on a keyboard.</p>
+</div>
+</nav>
+<main>
+<section id="player" aria-label="Cube player">
+<div class="ph"><div><h2 id="pTitle">Loading…</h2><p id="pSub"></p></div></div>
+<div id="pTabs"></div>
+<div id="stage"><canvas id="cv" aria-label="3D cube showing the current case"></canvas><div class="vw" role="group" aria-label="Camera"><button data-view="angle">Angled</button><button data-view="top">From top</button></div><div id="mini" aria-hidden="true"></div></div>
+<div class="rd"><span id="nextMv"></span><span id="nextHint"></span><span id="count"></span></div>
+<div id="pNote" hidden></div>
+<div class="ctl">
+<button id="rst" aria-label="Back to start"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+<button id="back" aria-label="Step back"><svg viewBox="0 0 24 24"><path d="M16 5l-9 7 9 7z" fill="currentColor"/></svg></button>
+<button id="play" aria-label="Play"></button>
+<button id="fwd" aria-label="Step forward"><svg viewBox="0 0 24 24"><path d="M8 5l9 7-9 7z" fill="currentColor"/></svg></button>
+<button id="end" aria-label="Jump to end"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+</div>
+<div class="opts2">
+<label class="tg">Speed <input type="range" id="speed" min="0.25" max="3" step="0.25"> <span id="spv"></span></label>
+<label class="tg"><input type="checkbox" id="pauseLooks" checked> Pause between looks</label>
+</div>
+<div id="pAlg"></div>
+</section>
+
+<div class="content">
+<section id="v-solve" hidden>
+<h2>Full solve: scramble to solved</h2>
+<p class="lead">Get a random scramble, watch it mix the cube, then watch it get solved step by step with CFOP. At every step the cube stops and tells you what pattern it spotted and which moves come next.</p>
+<div class="box">
+<div class="fsTop"><button class="opt pri" id="fsNew">New scramble</button><button class="opt" id="fsCopy">Copy</button></div>
+<p class="tip" style="margin:10px 0 6px">Scramble. Hold yellow on top and green in front, then do these moves on your own cube:</p>
+<div id="fsScr" class="scr"></div>
+<label class="tg"><input type="checkbox" id="fsWatch"> Show the scramble moves on the cube</label>
+<label class="tg"><input type="checkbox" id="fsHl"> Grey out the pieces each step doesn’t use</label>
+</div>
+<div class="rsel"><span class="rl">OLL with</span><div class="pools" role="group" aria-label="OLL route"><button class="opt" data-foll="full">All 57</button><button class="opt" data-foll="two">2-look</button><button class="opt" data-foll="four">4 algs</button><button class="opt" data-foll="three">3 algs</button><button class="opt" data-foll="min">2 algs</button></div></div>
+<div class="rsel"><span class="rl">PLL with</span><div class="pools" role="group" aria-label="PLL route"><button class="opt" data-fpll="full">All 21</button><button class="opt" data-fpll="two">2-look</button><button class="opt" data-fpll="four">4 algs</button><button class="opt" data-fpll="three">3 algs</button><button class="opt" data-fpll="min">2 algs</button></div></div>
+<div class="fsSum" id="fsSum"></div>
+<p class="tip">Tap a step to jump the cube there. Rotations like y (turning the whole cube) don’t count as moves.</p>
+<div id="fsList"></div>
+<div class="box"><p><b>How the solver works</b></p><ol class="steps"><li><b>Cross:</b> one white edge at a time, always the one that takes the fewest moves next, placed under its matching center.</li><li><b>F2L:</b> it turns the whole cube so the pair it picks is at the front-right, then uses the shortest algorithm for that pair. It always picks the pair that needs the fewest moves. If a piece is stuck in the wrong slot, it pops it out first.</li><li><b>OLL and PLL:</b> the routes you pick above, the same ones as in the OLL and PLL pages.</li></ol></div>
+</section>
+
+<section id="v-learn">
+<h2>2-look OLL: 10 algorithms, not 57</h2>
+<p class="lead">Make the yellow cross first, then turn the corners. Tap any case to load it on the cube, then play it or step through it move by move.</p>
+<div class="route" aria-label="The route"><div><b>Your case</b>any of 57</div><i>→</i><div><b>Look 1</b>cross: 3 algs</div><i>→</i><div><b>Look 2</b>corners: 7 algs</div></div>
+<h3>Look 1: make the yellow cross</h3>
+<p class="tip">Only look at the 4 edges around the center. Corners can be anything (shown grey).</p>
+<div class="grid" id="look1"></div>
+<h3>Look 2: turn the corners</h3>
+<p class="tip">The cross is done. Count the yellow corners on top, then check where the yellow side stickers point.</p>
+<div class="grid" id="look2"></div>
+<div class="box"><p><b>How to drill it</b></p><ol class="steps"><li>Load a case, press play once to watch.</li><li>Press Back to start, then step forward one move at a time while you copy it on your cube.</li><li>When your cube matches every step, raise the speed and play it through.</li><li>Learn Look 1 first, then add one corner algorithm a day: Sune, Antisune, then the rest.</li></ol></div>
+</section>
+
+<section id="v-fewer" hidden>
+<h2>Fewer algorithms</h2>
+<p class="lead">I had a computer try every small set of algorithms, built from 140 versions of the 57 OLL algorithms, to find the fewest that still solve every case.</p>
+<div id="ladder"></div>
+<p class="tip">Moves per solve is the average over all 57 cases from all 4 angles, counting each turn of the top. Fewer algorithms always costs moves, and nothing short of all 57 beats 2-look on speed.</p>
+
+<h3>Best value: your 4 algorithms in the best order</h3>
+<p class="tip">The same 4 you know, but the computer picks the order for each case. Never more than 3 runs, and only about half a move slower than 2-look.</p>
+<div class="box" id="set4"></div>
+
+<h3>New: 3 algorithms</h3>
+<p class="tip">Found by the search. It's really 2 shapes to remember: Sune, and the L alg played forward and backward. Never more than 3 runs.</p>
+<div class="box" id="set3"></div>
+
+<h3>Fewest: 2 algorithms</h3>
+<p class="tip">Alg A and Sune in the best order: never more than 4 runs.</p>
+<div class="box" id="set2"></div>
+<p class="tip">Sample cases with the order each set uses. Every case card has tabs for Full OLL, 2-look, 4 algs, 3 algs and 2 algs, so you can watch any case solved each way.</p>
+<div class="grid" id="exCases"></div>
+
+<h3>If you forget the order</h3>
+<p class="tip">This rule always works with just Alg A and Sune. It takes more runs (up to 6), but you never need to look anything up.</p>
+<div class="box"><p><b>Step 1: cross with Alg A (up to 3 times)</b></p><ol class="steps"><li>Dot: any angle, do Alg A.</li><li>L: hold the two yellow edges at the back and left, do Alg A.</li><li>Line: hold it left to right, do Alg A.</li></ol>
+<p style="margin-top:10px"><b>Step 2: corners with Sune (up to 3 times)</b></p><ol class="steps"><li>1 corner up: turn the top so it sits front-left.</li><li>0 or 2 corners up: turn the top so the front-left corner shows yellow on its left side.</li><li>Do Sune and look again.</li></ol></div>
+<div class="grid" id="minEdges"></div>
+<p class="tip" style="margin-top:14px">Also from the search: no set of 4 or fewer can always finish in 2 runs. The smallest that can is 5 algorithms (about 16.8 moves). A single algorithm, R U R' U' R' F R F', can solve every case on its own, but it takes up to 5 runs and about 33 moves.</p>
+</section>
+
+<section id="v-blocks" hidden>
+<h2>Building blocks</h2>
+<p class="lead">Most OLL algorithms are made of the same few pieces. Learn the pieces once, then a long algorithm is just 2 or 3 names.</p>
+<div class="grid" id="blocks"></div>
+<h3>Algorithms made of blocks <span class="muted" id="builtCount"></span></h3>
+<p class="tip">At least 60% of each of these is blocks. Tap one to play it. In the player, blocks show as labelled groups.</p>
+<div id="built"></div>
+</section>
+
+<section id="v-all" hidden>
+<h2>All 57 OLL cases</h2>
+<p class="lead">Every case grouped by the shape the yellow makes on top. Each card shows its one-algorithm solution and the 2-look route that solves it with the 10 you already know.</p>
+<div class="scroll" id="grpNav"></div>
+<div id="lib"></div>
+</section>
+
+<section id="v-practice" hidden>
+<h2>Practice: spot it, pick it, do it</h2>
+<p class="lead">You get a random case. Choose the Look 1 algorithm, watch it, then choose the Look 2 algorithm.</p>
+<div class="pools" role="group" aria-label="Which cases">
+<button class="opt" data-pool="all">All 57</button><button class="opt" data-pool="ocll">Cross done (7)</button><button class="opt" data-pool="dot">Dot cases (8)</button>
+</div>
+<div class="box" id="prBox"></div>
+<div class="sc"><button class="opt pri" id="newCase">New case</button><span id="score"></span><button class="opt" id="resetScore">Reset score</button></div>
+</section>
+
+<section id="v-pll" hidden>
+<h2>2-look PLL: 6 algorithms, not 21</h2>
+<p class="lead">The top is yellow. Now move the pieces so every side matches. Fix the corners first, then the edges. Tap any card to load it on the cube. The arrows show where each piece goes.</p>
+<div class="route" aria-label="The route"><div><b>Your case</b>any of 21</div><i>→</i><div><b>Look 1</b>corners: 2 algs</div><i>→</i><div><b>Look 2</b>edges: 4 algs</div></div>
+<div class="box"><p><b>How to read the sides</b></p><ol class="steps"><li><b>Headlights:</b> the two corners on a side are the same color.</li><li><b>Bar:</b> all three stickers on a side match.</li><li><b>Block:</b> two stickers next to each other match.</li><li>Count the sides whose corners match. 4 sides: only edges are left. 1 side: two neighbour corners swap. 0 sides: two diagonal corners swap (or it's E perm).</li></ol></div>
+<h3>Look 1: fix the corners</h3>
+<p class="tip">Only look at the corners. If all 4 sides already have headlights, skip to Look 2.</p>
+<div class="grid" id="plook1"></div>
+<h3>Look 2: fix the edges</h3>
+<p class="tip">Every side has headlights now. Find the solid bar if there is one.</p>
+<div class="grid" id="plook2"></div>
+<div class="box"><p><b>How to drill it</b></p><ol class="steps"><li>Learn T perm and Ua perm first: they come up the most.</li><li>Step through each move slowly while you copy it, then raise the speed.</li><li>Use PLL practice to learn to read cases from any angle. Drag the cube to see the back.</li></ol></div>
+</section>
+
+<section id="v-pllfewer" hidden>
+<h2>Fewer PLL algorithms</h2>
+<p class="lead">I had a computer try every set of 1, 2, 3 and 4 algorithms, built from 42 versions of the 21 PLL algorithms (normal, backwards and mirrored), on all 288 ways the last layer can sit.</p>
+<div id="pladder"></div>
+<p class="tip">Moves per solve is the average over all 288 last-layer positions, weighted by how often each comes up, counting every turn of the top. Full PLL is still the fastest.</p>
+<h3>New: 4 algorithms, always 2 looks</h3>
+<p class="tip">Faster than 2-look PLL (about 3.5 moves less on average) with 2 fewer algorithms, and never more than 2 runs. Ja and Jb are mirror twins, so it's really 3 shapes.</p>
+<div class="box" id="pset4"></div>
+<h3>New: 3 algorithms</h3>
+<p class="tip">Drop Jb. Still faster than 2-look on average, but some cases need 3 runs.</p>
+<div class="box" id="pset3"></div>
+<h3>Fewest: 2 algorithms</h3>
+<p class="tip">Just Aa and Ua, the two shortest PLLs. About the same speed as 2-look PLL, up to 4 runs.</p>
+<div class="box" id="pset2"></div>
+<p class="tip">Sample cases with the order each set uses. Every PLL card has tabs for Full PLL, 2-look, 4, 3 and 2 algs.</p>
+<div class="grid" id="pexCases"></div>
+<p class="tip" style="margin-top:14px">Also from the search: no single PLL algorithm can solve every case, however many times you repeat it. 4 is the fewest that always finish in 2 runs. The best 5-algorithm set (adding left-hand mirrors of Aa and Ja) gets to about 16.0 moves.</p>
+</section>
+
+<section id="v-pllall" hidden>
+<h2>All 21 PLL cases</h2>
+<p class="lead">Grouped by what the corners do. Arrows show where each piece goes. The number in the corner is how often the case comes up.</p>
+<div class="scroll" id="pgrpNav"></div>
+<div id="plib"></div>
+</section>
+
+<section id="v-pllpractice" hidden>
+<h2>PLL practice: name it</h2>
+<p class="lead">You get a random PLL from a random angle. Drag the cube to see the back, then pick its name. The cube then shows you the solve.</p>
+<div class="pools" role="group" aria-label="Which cases">
+<button class="opt" data-ppool="all">All 21</button><button class="opt" data-ppool="two">2-look six</button><button class="opt" data-ppool="easy">Common 9</button>
+</div>
+<div class="box" id="pqBox"></div>
+<div class="sc"><button class="opt pri" id="pnewCase">New case</button><span id="pscore"></span><button class="opt" id="presetScore">Reset score</button></div>
+</section>
+
+<section id="v-moves" hidden>
+<h2>How to read the moves</h2>
+<p class="lead">Hold the cube with yellow on top and the front facing you. A letter means turn that face clockwise as if you were looking straight at it. An apostrophe (') means the other way, and 2 means twice. Lower-case letters turn two layers.</p>
+<div class="mvgrid" id="moves"></div>
+</section>
+</div>
+</main>
+<script>
+__CUBE__
+</script>
+<script>
+__APP__
+</script>
+</body>
+</html>
