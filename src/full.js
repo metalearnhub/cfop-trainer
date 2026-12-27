@@ -1,5 +1,5 @@
 // ================= FULL SOLVE =================
-const FS={sc:store.get('fs.sc',''),oll:store.get('fs.oll','full'),pll:store.get('fs.pll','full'),watch:store.get('fs.watch',true),hl:store.get('fs.hl',true),plan:null,segs:null,loaded:false};
+const FS={sc:store.get('fs.sc',''),oll:store.get('fs.oll','full'),pll:store.get('fs.pll','full'),watch:store.get('fs.watch',true),hl:store.get('fs.hl2',false),plan:null,segs:null,loaded:false};
 const FS_OLL=[['full','All 57'],['two','2-look'],['four','4 algs'],['three','3 algs'],['min','2 algs']];
 const FS_PLL=[['full','All 21'],['two','2-look'],['four','4 algs'],['three','3 algs'],['min','2 algs']];
 const STAGES=[['scramble','Scramble'],['cross','Cross'],['f2l','F2L'],['oll','OLL'],['pll','PLL']];
@@ -87,7 +87,7 @@ function fsReplan(){const st=PL.segs===FS.segs?FS.segs[fsCurSi()].stage:null;fsP
 document.querySelectorAll('[data-foll]').forEach(b=>b.addEventListener('click',()=>{FS.oll=b.dataset.foll;store.set('fs.oll',FS.oll);fsReplan();}));
 document.querySelectorAll('[data-fpll]').forEach(b=>b.addEventListener('click',()=>{FS.pll=b.dataset.fpll;store.set('fs.pll',FS.pll);fsReplan();}));
 $('#fsWatch').addEventListener('change',e=>{FS.watch=e.target.checked;store.set('fs.watch',FS.watch);});
-$('#fsHl').addEventListener('change',e=>{FS.hl=e.target.checked;store.set('fs.hl',FS.hl);PL.hl=FS.hl;dirty=true;});
+$('#fsHl').addEventListener('change',e=>{FS.hl=e.target.checked;store.set('fs.hl2',FS.hl);PL.hl=FS.hl;dirty=true;});
 $('#fsCopy').addEventListener('click',async()=>{const b=$('#fsCopy');let ok=false;try{await navigator.clipboard.writeText(FS.sc);ok=true;}catch(e){}
  if(!ok){const r=document.createRange();r.selectNodeContents($('#fsScr'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}
  b.textContent=ok?'Copied':'Selected';setTimeout(()=>{b.textContent='Copy';},1500);});
